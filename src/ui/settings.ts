@@ -1,4 +1,5 @@
 /** The rows of the settings page, and the place where the settings are kept between visits. */
+import { CAR_IDS } from '../cars';
 import { DEFAULT_SETTINGS, type Settings } from '../types';
 import { clamp } from './format';
 
@@ -10,7 +11,7 @@ export const chosen = () => own;
 /** Settings of the last visit, or the defaults. Unknown or damaged values are ignored. */
 export function loadSettings(): Settings {
   const s: any = { ...DEFAULT_SETTINGS };
-  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}'); own = o.v === 2 ? 'quality' in o : o.quality === 'ultra' || (o.maxPixels ?? 2560) !== 2560; for (const r of ROWS) if (r.key in o && r.valid(o[r.key]) && (own || (r.key !== 'quality' && r.key !== 'maxPixels'))) s[r.key] = o[r.key]; } catch { /* private window */ }
+  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (CAR_IDS.includes(o.car)) s.car = o.car; own = o.v === 2 ? 'quality' in o : o.quality === 'ultra' || (o.maxPixels ?? 2560) !== 2560; for (const r of ROWS) if (r.key in o && r.valid(o[r.key]) && (own || (r.key !== 'quality' && r.key !== 'maxPixels'))) s[r.key] = o[r.key]; } catch { /* private window */ }
   return s;
 }
 /** before = what they were: tells whether somebody has just chosen the graphics or the sharpness */

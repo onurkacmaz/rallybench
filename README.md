@@ -28,7 +28,7 @@ It began as a film: 45 seconds, modelled in Blender by scripts and rendered with
 ## Licence
 
 Code: [MIT](LICENSE). Models, textures, sound data and pictures: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scans of bark, stone and forest floor and the sky come from [Poly Haven](https://polyhaven.com) and are free for everybody (CC0): thank you! Everything that comes from others is listed in [CREDITS.md](CREDITS.md).
-VARG, KESTREL, NORDLYS and all other brands on the car, the names on its windows and the road itself are invented.
+VARG, HOSHI, KOBOLD, KESTREL, NORDLYS and all other brands on the cars, the names on its windows and the road itself are invented.
 
 ## What to expect
 
@@ -39,7 +39,7 @@ VARG, KESTREL, NORDLYS and all other brands on the car, the names on its windows
 
 *Pictures of the running game, nothing is retouched.*
 
-One stage, one car, one weather. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name and to follow the author on X: a plain link, nothing is checked.
+One stage, three cars, one weather. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name and to follow the author on X: a plain link, nothing is checked.
 
 ## What you need
 

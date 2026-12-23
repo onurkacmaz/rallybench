@@ -9,6 +9,7 @@ npm install
 npm run dev                          # http://localhost:5199
 npm run typecheck
 node test/physics.test.ts            # 140 measurements of car, clock and replay, without a browser
+node test/cars.test.ts               # every car reaches the finish, its runs can be checked
 node test/track.test.ts              # the road against the numbers of the film
 node test/scores.test.ts             # the board of times: names, rules, server
 node tools/shot.mjs "/?film=150" shots/a.png        # a picture from an installed Chrome without a window
@@ -36,7 +37,7 @@ A computer with a stronger graphics card can take the pictures too: see the head
 
 ## Before a pull request
 
-1. `npm run typecheck` and the three tests above.
+1. `npm run typecheck` and the four tests above.
 2. For anything that can be seen: one picture before, one after, the same address.
 3. `node tools/check_release.mjs`: looks for names, addresses of computers, keys, paths and hidden data in pictures. Your own words can go into `.release-private` (one per line, stays with you).
 4. New data in `public/assets` need the script in `pipeline/` that made them, and a line in [docs/ASSETS.md](docs/ASSETS.md). Data of others need a free licence and a line in [CREDITS.md](CREDITS.md). Files stay below 100 MB, better below 20.

@@ -1,5 +1,6 @@
 /** The car seen from outside: what it does to its surroundings. See docs/outside.md. */
 import { burning } from '../damage/parts';
+import { MOUTH } from '../fx/emit';
 import { shader } from '../core/gpu';
 import type { Loader } from '../core/loader';
 import { HDR, VIEW_BYTES, entry, layoutOf } from './layouts';
@@ -14,8 +15,6 @@ import { GROUND_CODE } from './ground';
 
 /** So far a wheel can rise into its arch before it would come through the metal, m. The physics goes a little further in a ditch, the picture does not. */
 export const ARCH = .1;
-/** Mouth of the exhaust in car space. */
-const TIP = [.4125, -1.99, .33];
 
 export class Outside implements WorldPart {
   readonly name = 'outside'; private layout: GPUBindGroupLayout; private shade!: GPURenderPipeline; private air!: GPURenderPipeline; private group!: GPUBindGroup; private bound: GPUTexture | null = null; private box = [0, 0, 0, 0]; private uniform: GPUBuffer; private data = new Float32Array(16); private pops: { t: number; size: number }[] = []; private wheelLayout: GPUBindGroupLayout; private wheelPipe!: GPURenderPipeline; private wheelGroup!: GPUBindGroup; private wheelBound: GPUTexture | null = null; private wheelData = new Float32Array(32); private wheelBuf: GPUBuffer;
@@ -40,7 +39,7 @@ export class Outside implements WorldPart {
     // unburnt fuel goes off behind the exhaust: a flash of a tenth of a second
     if (i.cut) this.pops.length = 0; for (const e of i.events ?? []) if (e.type === 'backfire') this.pops.push({ t: i.time, size: .2 + .34 * e.strength }); this.pops = this.pops.filter(p => i.time - p.t < .13 && i.time >= p.t); this.flame = 0; for (const p of this.pops) { const a = (i.time - p.t) / .13; this.flame = Math.max(this.flame, p.size * (1 - a * a)); }
     // the car drags a cloud of fine mist behind it, thicker the faster it goes
-    const v = Math.abs(i.speed), wake = .0022 + .055 * Math.min(1, Math.max(0, (v - 5) / 22)); u[4] = 414 * .5 * ((L?.head ?? 0) * lit[0] + 2 * (L?.aux ?? 0) * lit[1]) * .0022 * .42 * i.fog; u[5] = 2.5 * (.0724 * (L?.tail ?? 0) + .393 * brake) * lit[2] * wake; u[6] = 1.6 * this.flame * wake; u[8] = 1.5; u[12] = TIP[0]; u[13] = TIP[1]; u[14] = TIP[2]; u[15] = this.flame;
+    const v = Math.abs(i.speed), wake = .0022 + .055 * Math.min(1, Math.max(0, (v - 5) / 22)); u[4] = 414 * .5 * ((L?.head ?? 0) * lit[0] + 2 * (L?.aux ?? 0) * lit[1]) * .0022 * .42 * i.fog; u[5] = 2.5 * (.0724 * (L?.tail ?? 0) + .393 * brake) * lit[2] * wake; u[6] = 1.6 * this.flame * wake; u[8] = 1.5; u[12] = MOUTH[0]; u[13] = MOUTH[1]; u[14] = MOUTH[2]; u[15] = this.flame;
     this.R.gpu.queue.writeBuffer(this.uniform, 0, u);
   }
 

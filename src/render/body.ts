@@ -49,6 +49,7 @@ const SWING = { angle: .131, out: { up: .056, down: .072 }, held: .018, back: .1
 const WAY = { base: .115, metre: .50, most: .36 };
 
 export class DriverBody {
+  /** speeds of the gears of the car that he drives */ top: readonly number[] = CAR.top;
   /** 5 chains of 8 bones, 12 numbers each (3 rows): what the bone has done since the straight wheel. Chains: right arm, left arm, right leg, left leg, neck. */
   readonly bones = new Float32Array(5 * 8 * 12);
   /** where the head has gone with the trunk (m) */ head: V = [0, 0, 0];
@@ -106,7 +107,7 @@ export class DriverBody {
   // ---------------------------------------------------------------- what he wants
   /** Seconds until the gearbox will want the next gear, as a driver feels it coming: from the revs, how fast they change, and how the car speeds up or slows down. */
   private soon(s: CarState): number {
-    const g = s.gear, T = CAR.top, r = this.rate; if (g < 1) return 9; const low = g > 1 ? s.rpm * T[g - 1] / T[g - 2] : 9e9, from = s.brake > .15 ? 6900 : s.throttle > .5 ? 5000 : 4700, up = Math.max(r.rpm, r.pull * 8200 / T[g - 1]), down = g > 1 ? Math.min(r.low, r.pull * 8200 / T[g - 2]) : 0; let t = g === 1 && s.throttle > .05 ? .9 : 9;
+    const g = s.gear, T = this.top, r = this.rate; if (g < 1) return 9; const low = g > 1 ? s.rpm * T[g - 1] / T[g - 2] : 9e9, from = s.brake > .15 ? 6900 : s.throttle > .5 ? 5000 : 4700, up = Math.max(r.rpm, r.pull * 8200 / T[g - 1]), down = g > 1 ? Math.min(r.low, r.pull * 8200 / T[g - 2]) : 0; let t = g === 1 && s.throttle > .05 ? .9 : 9;
     if (g < 6 && s.throttle > .4 && s.brake < .1 && s.rpm > 4500) t = Math.min(t, s.rpm > 7600 ? 0 : up > 200 ? (7650 - s.rpm) / up : 9); if (g > 1 && s.speed > 3 && s.rpm < 6900) t = Math.min(t, low < from ? 0 : down < -200 ? (low - from) / -down : 9); return t;
   }
   private send(to: Hold, dt: number) {
@@ -138,7 +139,7 @@ export class DriverBody {
   step(s: CarState) {
     const d = s.t - this.t; if (!(Math.abs(d) < .3)) { this.reset(s); return; } const dt = Math.abs(d), steer = s.steerWheel, g = this.go; if (dt < 1e-6) return; this.t = s.t; this.noise += dt;
     // ---- what happens in the car
-    const low = s.gear > 1 ? s.rpm * CAR.top[s.gear - 1] / CAR.top[s.gear - 2] : 0, same = s.gear === this.gearWas && !s.shifting, k = 1 - Math.exp(-dt / .07); if (!same) this.rate.rpm = this.rate.low = 0; else { this.rate.rpm += ((s.rpm - this.rpmWas) / dt - this.rate.rpm) * k; this.rate.low += ((low - this.lowWas) / dt - this.rate.low) * k; } this.rate.steer += ((steer - this.in1[0]) / dt - this.rate.steer) * k; this.rate.pull += (s.ax - this.rate.pull) * (1 - Math.exp(-dt / .12)); this.rpmWas = s.rpm; this.lowWas = low;
+    const low = s.gear > 1 ? s.rpm * this.top[s.gear - 1] / this.top[s.gear - 2] : 0, same = s.gear === this.gearWas && !s.shifting, k = 1 - Math.exp(-dt / .07); if (!same) this.rate.rpm = this.rate.low = 0; else { this.rate.rpm += ((s.rpm - this.rpmWas) / dt - this.rate.rpm) * k; this.rate.low += ((low - this.lowWas) / dt - this.rate.low) * k; } this.rate.steer += ((steer - this.in1[0]) / dt - this.rate.steer) * k; this.rate.pull += (s.ax - this.rate.pull) * (1 - Math.exp(-dt / .12)); this.rpmWas = s.rpm; this.lowWas = low;
     for (const a of this.asked) a.age += dt; this.asked = this.asked.filter(a => a.age < SWING.late); if (!this.busy && (s.shifting || s.gear !== this.gearWas)) this.asked.push({ dir: Math.abs(s.shifter) > .013 ? Math.sign(s.shifter) : s.gear !== this.gearWas ? Math.sign(s.gear - this.gearWas) : s.brake > .1 || s.throttle < .2 ? -1 : 1, age: 0 }); this.busy = s.shifting; this.gearWas = s.gear;
     // ---- right hand and levers
     g.t += dt; const there = this.decide(s, dt); if (!this.swing && this.asked.length && this.goal === LEVER && there) this.swing = { dir: this.asked.shift()!.dir, t: 0 };

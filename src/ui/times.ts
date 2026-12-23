@@ -25,7 +25,7 @@ export class TimesPage {
   readonly name = 'besttimes'; readonly el: HTMLElement; private world = true; private tabs: HTMLButtonElement[]; private list = h('div', 'lines'); private rail = h('i', 'rail'); private own = h('div', 'own'); private foot = h('div', 'foot'); private about = h('span'); private note = h('p', 'none'); private lines: Line[] = []; private rows: HTMLElement[] = []; private at = 0; private board: Board | null; private asked = false;
 
   /** mark = the run that somebody has just driven */
-  constructor(private o: { map: StageMap | null; units: Units; mark: Entry | null; driver: Driver; scores: Scores; back: Node; close(): void }) {
+  constructor(private o: { car: string; map: StageMap | null; units: Units; mark: Entry | null; driver: Driver; scores: Scores; back: Node; close(): void }) {
     paper(document.documentElement); const tab = (t: string, world: boolean) => { const b = h('button', 'tab', t); b.type = 'button'; b.tabIndex = -1; b.addEventListener('click', () => this.show(world)); return b; };
     this.tabs = [tab('World', true), tab('This computer', false)]; const table = h('div', 'table', h('div', 'line th', ...COLUMNS.map(c => h('span', '', c))), this.list, this.own, this.note, this.rail); this.list.addEventListener('scroll', () => this.scrolled());
     this.el = h('section', 'page besttimes', h('div', 'tabs', ...this.tabs), h('div', 'paper sheet', h('header', '', h('div', '', h('h2', '', 'Best times'), h('p', '', this.about)), h('span', 'box', 'SS7')), table, this.foot), h('footer', 'hints', hint('↑ ↓', 'choose', 'Stick'), hint('← →', 'World, this computer', 'Stick'), o.back)); this.el.tabIndex = -1;
@@ -37,7 +37,7 @@ export class TimesPage {
   }
 
   private fromWorld(b: Board): Line[] { const tag = this.o.scores.tag(this.o.driver.id, this.o.driver.name); return b.top.map((l, i) => ({ place: i + 1, name: l.name, time: l.time / 1000, splits: l.splits.map(t => t / 1000), pen: l.pen, top: l.top, gear: l.gear, help: l.help, date: l.day * 864e5, mine: l.tag === tag, ok: l.ok })); }
-  private fromHere(): Line[] { const m = this.o.mark; return entries().map((e, i) => ({ place: i + 1, name: e.name ?? '', time: e.time, splits: e.splits, pen: e.penalties, top: e.topSpeed, gear: e.gearbox, help: e.help === undefined ? undefined : Math.round(e.help * 100), date: e.date, mine: !!m && e.date === m.date, ok: false })); }
+  private fromHere(): Line[] { const m = this.o.mark; return entries(this.o.car).map((e, i) => ({ place: i + 1, name: e.name ?? '', time: e.time, splits: e.splits, pen: e.penalties, top: e.topSpeed, gear: e.gearbox, help: e.help === undefined ? undefined : Math.round(e.help * 100), date: e.date, mine: !!m && e.date === m.date, ok: false })); }
 
   private show(world: boolean) {
     this.world = world; this.tabs.forEach((t, i) => t.classList.toggle('on', world === !i)); const b = this.board, d = this.o.driver, m = this.o.map; this.lines = world ? b ? this.fromWorld(b) : [] : this.fromHere(); const best = this.lines[0]?.time ?? 0;
@@ -52,7 +52,7 @@ export class TimesPage {
     const i = this.lines.findIndex(l => l.mine); this.choose(Math.max(0, i), true); if (i > 0) { this.list.scrollTop = this.rows[Math.max(0, i - 4)].offsetTop - this.list.offsetTop; this.scrolled(); }
   }
   /** What this computer knows about the own best run. */
-  private here(time: number): Line { const d = this.o.driver, e = entries().find(e => e.name === d.name && Math.abs(e.time - time) < .002); return { place: 0, name: d.name, time, splits: e?.splits ?? [], pen: e?.penalties ?? 0, top: e?.topSpeed ?? 0, gear: e?.gearbox ?? 'auto', help: e?.help === undefined ? undefined : Math.round(e.help * 100), date: e?.date ?? Date.now(), mine: true, ok: false }; }
+  private here(time: number): Line { const d = this.o.driver, e = entries(this.o.car).find(e => e.name === d.name && Math.abs(e.time - time) < .002); return { place: 0, name: d.name, time, splits: e?.splits ?? [], pen: e?.penalties ?? 0, top: e?.topSpeed ?? 0, gear: e?.gearbox ?? 'auto', help: e?.help === undefined ? undefined : Math.round(e.help * 100), date: e?.date ?? Date.now(), mine: true, ok: false }; }
 
   /** A mark in the margin shows which part of the table is seen; the own line below the table is only needed while the one in the table is out of sight. */
   private scrolled() { const L = this.list, all = L.scrollHeight, seen = L.clientHeight; this.rail.style.display = all > seen + 2 ? '' : 'none'; this.rail.style.top = L.offsetTop + L.scrollTop / all * seen + 'px'; this.rail.style.height = seen / all * seen + 'px';
