@@ -17,7 +17,7 @@ import { GROUND_CODE } from './ground';
 export const ARCH = .1;
 
 export class Outside implements WorldPart {
-  readonly name = 'outside'; private layout: GPUBindGroupLayout; private shade!: GPURenderPipeline; private air!: GPURenderPipeline; private group!: GPUBindGroup; private bound: GPUTexture | null = null; private box = [0, 0, 0, 0]; private uniform: GPUBuffer; private data = new Float32Array(16); private pops: { t: number; size: number }[] = []; private wheelLayout: GPUBindGroupLayout; private wheelPipe!: GPURenderPipeline; private wheelGroup!: GPUBindGroup; private wheelBound: GPUTexture | null = null; private wheelData = new Float32Array(32); private wheelBuf: GPUBuffer;
+  readonly name = 'outside'; private layout: GPUBindGroupLayout; private shade!: GPURenderPipeline; private air!: GPURenderPipeline; private group!: GPUBindGroup; private bound: GPUTexture | null = null; private box = [0, 0, 0, 0]; private uniform: GPUBuffer; private data = new Float32Array(20); private pops: { t: number; size: number }[] = []; private wheelLayout: GPUBindGroupLayout; private wheelPipe!: GPURenderPipeline; private wheelGroup!: GPUBindGroup; private wheelBound: GPUTexture | null = null; private wheelData = new Float32Array(32); private wheelBuf: GPUBuffer;
   /** shade: the pass that darkens the finished picture, only as long as the ground does not ask beside_sky() itself; tracks: only when the ground reads them */
   readonly options = { shade: !GROUND_CODE.includes('beside_sky('), glow: true, wheels: true, tracks: GROUND_CODE.includes('tyre_tracks(') };
   /** length of the exhaust flame at this moment, metres */
@@ -39,7 +39,7 @@ export class Outside implements WorldPart {
     // unburnt fuel goes off behind the exhaust: a flash of a tenth of a second
     if (i.cut) this.pops.length = 0; for (const e of i.events ?? []) if (e.type === 'backfire') this.pops.push({ t: i.time, size: .2 + .34 * e.strength }); this.pops = this.pops.filter(p => i.time - p.t < .13 && i.time >= p.t); this.flame = 0; for (const p of this.pops) { const a = (i.time - p.t) / .13; this.flame = Math.max(this.flame, p.size * (1 - a * a)); }
     // the car drags a cloud of fine mist behind it, thicker the faster it goes
-    const v = Math.abs(i.speed), wake = .0022 + .055 * Math.min(1, Math.max(0, (v - 5) / 22)); u[4] = 414 * .5 * ((L?.head ?? 0) * lit[0] + 2 * (L?.aux ?? 0) * lit[1]) * .0022 * .42 * i.fog; u[5] = 2.5 * (.0724 * (L?.tail ?? 0) + .393 * brake) * lit[2] * wake; u[6] = 1.6 * this.flame * wake; u[8] = 1.5; u[12] = MOUTH[0]; u[13] = MOUTH[1]; u[14] = MOUTH[2]; u[15] = this.flame;
+    const v = Math.abs(i.speed), wake = .0022 + .055 * Math.min(1, Math.max(0, (v - 5) / 22)); const front = (k: number, pod: number) => 414 * .5 * ((L?.head ?? 0) * lit[k] + 2 * (L?.aux ?? 0) * lit[pod]) * .0022 * .42 * i.fog, back = 2.5 * (.0724 * (L?.tail ?? 0) + .393 * brake) * wake; u[16] = front(0, 1); u[17] = front(3, 2); u[18] = back * lit[4]; u[19] = back * lit[5]; u[4] = Math.max(u[16], u[17]); u[5] = Math.max(u[18], u[19]); u[6] = 1.6 * this.flame * wake; u[8] = 1.5; u[12] = MOUTH[0]; u[13] = MOUTH[1]; u[14] = MOUTH[2]; u[15] = this.flame;
     this.R.gpu.queue.writeBuffer(this.uniform, 0, u);
   }
 

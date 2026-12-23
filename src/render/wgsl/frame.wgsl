@@ -11,7 +11,9 @@ struct Frame {
   mirrorPlane: vec4f,                   // plane of the road for the mirrored picture: n, d  (dot(n, world) + d = 0)
   wind: vec3f, frame: u32,              // wind at the plants, m/s; frame counter
   carSD: vec2f, speed: f32, dt: f32,
-  lamps: vec4f,                         // head lamps, lamp pod, brake lamps, tail lamps: 0..1
+  lamps: vec4f,                         // head lamps, lamp pod, brake lamps, tail lamps: 0..1, mean of both sides
+  front: vec4f,                         // the same by side, a broken lamp is 0: head lamp left, pod left, pod right, head lamp right
+  rear: vec4f,                          // tail lamp left, right, brake lamp left, right
 }
 
 struct View {

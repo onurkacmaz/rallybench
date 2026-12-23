@@ -35,16 +35,16 @@ fn beside_sky(rel: vec3f) -> f32 { let p = beside(rel); if (p.z > .9 || p.z < -2
 const BESIDE_WARM = vec3f(1, .832, .57);
 const BESIDE_RED = vec3f(1, .045, .015);
 const BESIDE_FRONT = array<vec4f, 4>(vec4f(-.5575, 1.95, .6065, 0), vec4f(-.195, 2.02, .6395, 1), vec4f(.195, 2.02, .6395, 1), vec4f(.5575, 1.95, .6065, 0));   // head lamps, two pairs of the lamp pod
-/** Head lamp (x) or a pair of the pod (y = 1) in the direction d (car space, any length). */
-fn beside_beam(d: vec3f, pod: f32) -> f32 {
+/** Head lamp (pod = 0) or a pair of the pod (1) in the direction d (car space, any length); on = how much of it burns. */
+fn beside_beam(d: vec3f, pod: f32, on: f32) -> f32 {
   if (d.y < .02) { return 0; } let t = vec2f(d.x, d.z) / d.y + vec2f(0, .028); let q = t * t;
   let head = exp(-q.x * 161 - q.y * 364) + .10 * exp(-q.x * 10.7 - q.y * 77) + .034 * exp(-q.x * .33 - q.y * 3) + .003 * exp(-q.y * .5); let far = exp(-q.x * 226 - q.y * 283) + .06 * exp(-q.x * 22 - q.y * 58) + .010 * exp(-q.x * .7 - q.y * 2.2) + .002 * exp(-q.y * .5);
-  return 414 * BESIDE_GAIN * mix(head * F.lamps.x, 2 * far * F.lamps.y, pod);
+  return 414 * BESIDE_GAIN * on * mix(head, 2 * far, pod);
 }
 const BESIDE_GAIN = .35;                                                    // of the outside shots
 const BESIDE_SHINE = .13;                                                   // share of it in the reflections: their peaks would burn out
-/** Tail lamp: light per steradian straight behind the car. */
-fn beside_tail() -> f32 { return 1.6 * (.0724 * F.lamps.w + .393 * F.lamps.z); }
+/** Tail lamp: light per steradian straight behind the car; on = tail lamp, brake lamp. */
+fn beside_tail(on: vec2f) -> f32 { return 1.6 * (.0724 * on.x + .393 * on.y); }
 /** Is this point (car space) one that the lamps can reach at all? 1 = in front of the car, -1 = behind it, 0 = no. */
 fn beside_reach(p: vec3f) -> i32 {
   if (p.y > 2.05) { return select(0, 1, F.lamps.x + F.lamps.y > 0 && p.y < 80 && abs(p.x) < 3 + p.y && abs(p.z) < 2 + p.y * .7); }
@@ -56,7 +56,7 @@ fn beside_lamps_ground(rel: vec3f, v: vec3f, n: vec3f, albedo: vec3f, m: vec3f, 
   let NcV = max(dot(m, v), .02); let NwV = max(dot(w, v), .02);
   for (var k = 0; k < count; k++) {
     var at = vec3f(-.66 + 1.32 * f32(k), -1.90, .69); var pod = 0.0; if (where_ > 0) { let q = BESIDE_FRONT[k]; at = q.xyz; pod = q.w; }
-    let d = p - at; let d2 = dot(d, d) + .01; let far = sqrt(d2); var e = 0.0; if (where_ > 0) { e = beside_beam(d, pod); } else { e = beside_tail() * max(-d.y / far, 0); } e /= d2; if (e < .0008) { continue; }
+    let d = p - at; let d2 = dot(d, d) + .01; let far = sqrt(d2); var e = 0.0; if (where_ > 0) { e = beside_beam(d, pod, F.front[k]); } else { e = beside_tail(select(F.rear.xz, F.rear.yw, k == 1)) * max(-d.y / far, 0); } e /= d2; if (e < .0008) { continue; }
     let l = -(F.carX * d.x + F.carY * d.y + F.carZ * d.z) / far; let h = normalize(l + v); let f = fresnel1(.02, sat(dot(v, h))); let NoL = max(dot(n, l), 0); let NcL = max(dot(m, l), 0); let NwL = max(dot(w, l), 0);
     let soft = .018 / far;                                                   // size of the lens as an angle: it widens the shine a little
     sum += e * (NoL * lum(albedo) * .31830989 * (1 - sheet) * select(.45, 1.0, where_ > 0) + f * select(1.0, BESIDE_SHINE, where_ > 0) * (NcL * coat * (1 - sheet) * ggx(sat(dot(m, h)), NcL, NcV, sqrt(rough * rough + soft)) + NwL * sheet * ggx(sat(dot(w, h)), NwL, NwV, sqrt(still * still + soft))));
@@ -65,9 +65,11 @@ fn beside_lamps_ground(rel: vec3f, v: vec3f, n: vec3f, albedo: vec3f, m: vec3f, 
 }
 /** Light of the lamps on other things (plants, stones, posts): irradiance / pi for the normal n, soft = 1 for leaves that take light from everywhere. Multiply it by the albedo. */
 fn beside_lamps(rel: vec3f, n: vec3f, soft: f32) -> vec3f {
-  let p = beside(rel); let where_ = beside_reach(p); if (where_ == 0) { return vec3f(0); } let ahead = where_ > 0; let d = p - select(vec3f(0, -1.90, .69), vec3f(0, 2, .625), ahead); let d2 = dot(d, d) + .15; let far = sqrt(d2);
+  let p = beside(rel); let where_ = beside_reach(p); if (where_ == 0) { return vec3f(0); } let ahead = where_ > 0;
+  // one place for both lamps: the middle, or where the last one still burns
+  let on = select(vec2f(F.rear.x + F.rear.z, F.rear.y + F.rear.w), vec2f(F.front.x + F.front.y, F.front.z + F.front.w), ahead); let x = .5 * (on.y - on.x) / max(on.x + on.y, .001); let d = p - select(vec3f(x, -1.90, .69), vec3f(x, 2, .625), ahead); let d2 = dot(d, d) + .15; let far = sqrt(d2);
   let l = -(F.carX * d.x + F.carY * d.y + F.carZ * d.z) / far; let g = max(mix(dot(n, l), .5, soft * .6), 0) * .31830989 / d2;
-  if (ahead) { return BESIDE_WARM * (g * 2 * (beside_beam(d, 0) + beside_beam(d, 1))); } return BESIDE_RED * (g * 2 * beside_tail() * max(-d.y / far, 0));
+  if (ahead) { return BESIDE_WARM * (g * 2 * (beside_beam(d, 0, F.lamps.x) + beside_beam(d, 1, F.lamps.y))); } return BESIDE_RED * (g * 2 * beside_tail(F.lamps.wz) * max(-d.y / far, 0));
 }
 
 // ---- the burning front lamps themselves: a reflector behind ribbed glass. Only for fragment shaders.

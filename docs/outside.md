@@ -22,7 +22,7 @@ The ground shader calls `beside_sky(rel)` and multiplies its soft light with it.
 
 ## Lamps
 
-- `F.lamps` = head lamps, lamp pod, brake lamps, tail lamps, 0 to 1.
+- `F.lamps` = head lamps, lamp pod, brake lamps, tail lamps, 0 to 1. `F.front` and `F.rear` = the same by side: a broken lamp is dark on its own side only. A car without a pod has the beams of the pod in its head lamps.
 - `beside_lamps_ground()` and `beside_lamps()` light the ground and the plants. The four front beams have the lobes of the film. The long streaks on the wet road are a stretched highlight for each lamp. The picture in the puddles comes from the mirrored car, so both do not count the same light twice.
 - `beside_lens()` draws a burning lens: reflector behind ribbed glass. The hot place wanders with the eye, the ribs disappear when they get finer than a pixel. The baked emission is the same from every side and would be a white disc.
 - `outside_air` adds the light that the mist scatters towards the eye. Single scattering, along the ray only the angle seen from the lamp counts: the beams of the front lamps have a closed form, the halo of tail lamps, flame and lenses is taken at four places along the ray. The mist behind the car gets thicker with its speed. The pass runs before the fog, which would dim the glow a second time: the result is divided by what the fog lets through.
