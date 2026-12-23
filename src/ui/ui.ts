@@ -109,7 +109,7 @@ export class UI {
   /** Every car stands behind the page as soon as it is chosen. */
   private carPage(): Page {
     let busy = false; const list: List = new List(CAR_IDS.map(id => ({ label: CARS[id].name, note: ' ', run: () => void choose(id) })), 620), tell = (on: CarId | null = null) => CAR_IDS.forEach((id, i) => list.note(i, id === on ? 'Loading' : id === this.s.car && !on ? 'Chosen' : CARS[id].note));
-    const choose = async (id: CarId) => { if (busy || id === this.s.car) return; busy = true; tell(id); const ok = await (this.on.car?.(id) ?? Promise.resolve(true)); busy = false; if (ok) { this.s = { ...this.s, car: id }; if (!this.test) saveSettings(this.s); this.scores.board = -1; this.scores.table = null; } tell(); if (!ok) list.note(CAR_IDS.indexOf(id), 'Did not arrive'); };
+    const choose = async (id: CarId) => { if (busy || id === this.s.car) return; busy = true; tell(id); const ok = await (this.on.car?.(id) ?? Promise.resolve(true)); busy = false; if (ok) { this.s = { ...this.s, car: id }; if (!this.test) saveSettings(this.s); this.scores.use(-1); } tell(); if (!ok) list.note(CAR_IDS.indexOf(id), 'Did not arrive'); };
     const page = this.side('car', h('header', '', h('h1', '', 'Car'), h('p', '', 'Every car has a table of best times of its own.')), list, () => { if (!busy) this.close(); }), open = page.open; page.el.querySelector('.hints')!.append(this.backHint()); page.open = () => { tell(); open(); list.select(Math.max(0, CAR_IDS.indexOf(this.s.car))); }; return page;
   }
   private timesPage(mark: Entry | null = null): Page { this.table(); return new TimesPage({ car: this.s.car, map: this.map, units: this.s.units, mark, driver: this.driver, scores: this.scores, back: this.backHint(), close: () => this.close() }); }
