@@ -105,7 +105,7 @@ export class App {
     const p = this.p, G = this.game; if (this.dead) return;
     if (G) {
       G.input.attach(window, this.canvas); const unlock = () => this.sound.unlock(); for (const e of ['keydown', 'pointerdown', 'touchend']) addEventListener(e, unlock, true); if (p.test) unlock();
-      addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.ui?.modal) this.fullscreen(); }); document.addEventListener('visibilitychange', () => { this.sound.hide(document.hidden); this.pace.fresh(); this.last = 0; this.keepAwake(); }); addEventListener('blur', () => { if (!this.p.test && !G.input.analogSteer && !G.input.analogPedals) G.pause(); }); addEventListener('pointermove', () => { this.idleMouse = 0; });
+      addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !this.ui?.modal) this.fullscreen(); }); document.addEventListener('visibilitychange', () => { this.sound.hide(document.hidden); this.pace.fresh(); this.last = 0; this.keepAwake(); }); addEventListener('blur', () => { const now = this.game!; if (!this.p.test && !now.input.analogSteer && !now.input.analogPedals) now.pause(); }); /* not G: another car is another game */ addEventListener('pointermove', () => { this.idleMouse = 0; });
       if (p.auto) G.demo(p.s ?? undefined); else if (p.s !== null) { G.demo(p.s); G.auto = false; this.stand(p.s); if (p.dmg) G.strike(p.dmg); } else if (p.keys) G.start(); if (p.keys) this.robot = new Robot(p.keys); this.ui?.ready(); this.damaged = this.scene.R.car.loadDamage(this.files).catch(e => console.warn('damage will not be seen:', String(e)));
     }
     this.raf = requestAnimationFrame(this.tick);

@@ -28,10 +28,12 @@ export const server: Table = {
 
 export class Scores {
   /** the table as it was last seen, for the board that the game drives on */
-  table: Board | null = null; private at = -1e9; private asking: Promise<Board | null> | null = null;
+  table: Board | null = null; private at = -1e9; private asking: { board: number; answer: Promise<Board | null> } | null = null;
   private from: Table; /** number of the physics; −1 = not known yet */ board: number;
   constructor(from: Table, board = -1) { this.from = from; this.board = board; }
 
+  /** Another car has another table: what is still on its way for the last one is not shown any more. −1 = not known yet. */
+  use(board: number) { if (board === this.board) return; this.board = board; this.table = null; }
   /** Milliseconds of the best run of this driver in the table; null = none. */
   best(name: string): number | null { return read().best[this.board + ' ' + name] ?? null; }
   /** Something of this browser stands in the table, or is on its way. */
@@ -41,20 +43,21 @@ export class Scores {
   /** The table, not older than a minute. Runs that are still waiting go first. */
   async load(): Promise<Board | null> {
     if (this.board < 0) return null; if (this.table && performance.now() - this.at < FRESH) return this.table;
-    return this.asking ??= (async () => { const b = await this.flush() ?? await this.from.get(this.board); if (b) this.keep(b); return b; })().finally(() => { this.asking = null; });
+    if (this.asking?.board === this.board) return this.asking.answer; const board = this.board, before = this.asking?.answer;
+    const answer: Promise<Board | null> = (async () => { if (before) await before; const b = await this.flush(board) ?? await this.from.get(board); if (b && board === this.board) this.keep(b); return b; })().finally(() => { if (this.asking?.answer === answer) this.asking = null; }); this.asking = { board, answer }; return answer;
   }
   /** A run has come to the finish. Only the best one of every name is sent. The table comes back as soon as it is there, null = not reachable. */
   async send(r: RunResult, id: string, name: string, gear: 'auto' | 'manual', help: number): Promise<Board | null> {
-    if (!r.record || r.splits.length !== 3) return this.load(); const board = boardOf(r.record); if (board !== this.board) { this.board = board; this.table = null; }
+    if (!r.record || r.splits.length !== 3) return this.load(); const board = boardOf(r.record); this.use(board);
     const run: Post = { board, id, name, time: cut(r.time), splits: r.splits.map(cut), pen: Math.round(r.penalties), top: r.topSpeed, gear, help: Math.round(help * 100), record: r.record };
     const put = () => { const m = read(), old = Math.min(m.best[board + ' ' + name] ?? Infinity, ...m.wait.filter(w => w.board === board && w.name === name).map(w => w.time)); if (run.time >= old) return false; m.wait = [...m.wait.filter(w => w.board === board && w.name !== name), run].slice(-3); write(m); this.at = -1e9; return true; };
     put(); const b = await this.load(); return b && this.lost(b, id, name) && put() ? this.load() : b;
   }
   /** The best run of this driver should stand among the first hundred and does not: the table was emptied or the line was taken out. Then the next run counts as the first one again. */
   lost(b: Board, id: string, name: string): boolean { const m = read(), k = b.board + ' ' + name, t = m.best[k], tag = tagOf(id, name); if (t === undefined || (b.top.length >= TOP && t >= b.top[TOP - 1].time) || b.top.some(l => l.tag === tag)) return false; delete m.best[k]; write(m); return true; }
-  /** Sends what is waiting. */
-  private async flush(): Promise<Board | null> {
-    let last: Board | null = null; for (const run of read().wait) { const b = await this.from.post(run); if (!b) return last; const m = read(); m.wait = m.wait.filter(w => w.record !== run.record); if (b !== 'refused') { m.best[run.board + ' ' + run.name] = run.time; if (run.board === this.board) last = b; } write(m); } return last;
+  /** Sends what is waiting. The answer is the table of this board, if a run of it was among them. */
+  private async flush(board: number): Promise<Board | null> {
+    let last: Board | null = null; for (const run of read().wait) { const b = await this.from.post(run); if (!b) return last; const m = read(); m.wait = m.wait.filter(w => w.record !== run.record); if (b !== 'refused') { m.best[run.board + ' ' + run.name] = run.time; if (run.board === board) last = b; } write(m); } return last;
   }
   private keep(b: Board) { this.table = b; this.at = performance.now(); }
   /** All runs of this browser out of the table. */
