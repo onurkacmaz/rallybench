@@ -14,7 +14,7 @@ struct Frame {
   lamps: vec4f,                         // head lamps, lamp pod, brake lamps, tail lamps: 0..1, mean of both sides
   front: vec4f,                         // the same by side, a broken lamp is 0: head lamp left, pod left, pod right, head lamp right
   rear: vec4f,                          // tail lamp left, right, brake lamp left, right
-  snow: f32, flakes: f32, free0: f32, free1: f32,   // snow that lies, snow that falls, 0..1
+  snow: f32, flakes: f32, mist: f32, free1: f32,    // snow that lies, snow that falls, 0..1; how thick the mist of the evening gets in low places (mist_level)
   finish: vec4f,                        // where the road ends (x, y) and the direction away from the stage: the plane of ends.wgsl
 }
 

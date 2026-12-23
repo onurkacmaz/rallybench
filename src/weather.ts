@@ -21,14 +21,16 @@ const SUN = [[395, 0], [471, .75], [540, 1], [600, 1], [670, 0], [1085, 0], [117
 const RAIN = [[0, .80], [60, .92], [230, .86], [300, .62], [420, .70], [470, .60], [560, .34], [690, .45], [760, .85], [1040, .80], [1130, .42], [1200, .14], [1255, 0], [1604, 0]] as const;
 const FOG = [[0, 1], [300, 1.1], [360, 1.35], [420, 1.25], [500, 1], [1604, 1]] as const;
 
-export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1, wet: 1, flakes: 0, cover: 0, damp: 1, wind: 1 });
+export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: -41 * RAD, sunElevation: 9 * RAD, fog: 1, sky: 1, wet: 1, flakes: 0, cover: 0, damp: 1, mist: .9, wind: 1 });
+/** The road of the film is high where the evening mist lies (4.6 to 7.3 m); lower roads get no more of it than that. */
+export const LOW_MIST = -.4;
 /** The two suns whose shadows are baked (pipeline/sun/frame.py). */
 const first = (o: Weather) => { o.sunAzimuth = -41 * RAD; o.sunElevation = 9 * RAD; }, second = (o: Weather) => { o.sunAzimuth = -76.5 * RAD; o.sunElevation = 6.9 * RAD; };
-const still = (w: Partial<Weather>, sun = first) => (_: number, o: Weather) => { o.rain = 0; o.sun = 0; o.fog = o.sky = o.wet = o.wind = 1; o.flakes = o.cover = o.damp = 0; sun(o); Object.assign(o, w); };
+const still = (w: Partial<Weather>, sun = first) => (_: number, o: Weather) => { o.rain = 0; o.sun = 0; o.fog = o.sky = o.wet = o.wind = 1; o.flakes = o.cover = o.damp = 0; o.mist = LOW_MIST; sun(o); Object.assign(o, w); };
 
 const DRY: Ground = { water: 0, tarmac: { mu: 1.04 }, dirt: { mu: .77 }, soft: { mu: .64, roll: .10 } };
 export const WEATHERS: Record<WeatherId, WeatherSpec> = {
-  film: { id: 'film', name: 'As in the film', note: 'Rain, then low sun', road: 'wet tarmac', number: 0, ground: null, at(s, o) { o.sky = o.wet = o.wind = o.damp = 1; o.flakes = o.cover = 0; o.sun = curve(SUN, s); o.rain = curve(RAIN, s); o.fog = curve(FOG, s); if (s > 850) second(o); else first(o); } },
+  film: { id: 'film', name: 'As in the film', note: 'Rain, then low sun', road: 'wet tarmac', number: 0, ground: null, at(s, o) { o.sky = o.wet = o.wind = o.damp = 1; o.mist = .9; o.flakes = o.cover = 0; o.sun = curve(SUN, s); o.rain = curve(RAIN, s); o.fog = curve(FOG, s); if (s > 850) second(o); else first(o); } },
   sunny: { id: 'sunny', name: 'Evening sun', note: 'Dry, most grip', road: 'dry tarmac', number: 1, ground: DRY, at: still({ sun: 1, wet: 0, wind: .7, sky: 1.35 }, second) },
   grey: { id: 'grey', name: 'Dry and grey', note: 'Closed clouds, no rain', road: 'dry tarmac', number: 2, ground: DRY, at: still({ wet: 0, fog: .8 }) },
   storm: { id: 'storm', name: 'Downpour', note: 'Deep puddles', road: 'flooded tarmac', number: 3, ground: { water: 1.5, tarmac: { mu: .88 }, dirt: { mu: .69 }, soft: { mu: .54 } }, at: still({ rain: 1, damp: 1, wet: 1.4, fog: 2, sky: .6, wind: 2.4 }) },

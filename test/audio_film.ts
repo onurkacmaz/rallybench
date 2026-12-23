@@ -4,7 +4,7 @@ import type { CarEvent, CarEventType, CarState, Weather, WheelState } from '../s
 export interface RunFile { hz: number; rows: number; columns: Record<string, { scale: number; data: number[] }>; events: [t: number, type: CarEventType, strength: number, side: number, wheel: number][] }
 const wheel = (): WheelState => ({ spin: 0, spinVel: 0, steer: 0, heave: 0, x: 0, y: 0, z: 0, contact: true, load: 2673, slipLong: 0, slipLat: 0, water: 0, dirt: 0, soft: 0 });
 export const newCar = (): CarState => ({ t: 0, s: 0, d: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, yawRate: 0, pitchRate: 0, rollRate: 0, speed: 0, ax: 0, ay: 0, az: 0, steerWheel: 0, throttle: 0, brake: 0, handbrake: 0, clutch: 0, gear: 1, rpm: 1050, boost: 0, limiter: false, shifting: false, wheels: [wheel(), wheel(), wheel(), wheel()], headYaw: 0, headPitch: 0, headRoll: 0, shifter: 0 });
-export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: 0, sunElevation: 0, fog: 1, sky: 1, wet: 1, flakes: 0, cover: 0, damp: 1, wind: 1 });
+export const newWeather = (): Weather => ({ rain: .8, sun: 0, sunAzimuth: 0, sunElevation: 0, fog: 1, sky: 1, wet: 1, flakes: 0, cover: 0, damp: 1, mist: .9, wind: 1 });
 
 export class FilmRun {
   readonly seconds: number; readonly car = newCar(); readonly weather = newWeather(); wiperPhase = 0; readonly events: CarEvent[] = []; private f: RunFile; private shift = -9; private long = 0; private last = -1;

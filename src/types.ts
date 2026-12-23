@@ -97,7 +97,7 @@ export interface Weather {
   /** water on road and ground: 0 = dry, 1 = the wet road of the film, more = deeper puddles */
   wet: number;
   /** falling snow 0 … 1, snow that lies 0 … 1 */
-  flakes: number; cover: number; /** water on the windows although no rain falls: 1 = as in the film, 0 = dry glass stays dry */ damp: number;
+  flakes: number; cover: number; /** water on the windows although no rain falls: 1 = as in the film, 0 = dry glass stays dry */ damp: number; /** how thick the mist of the evening gets in low places (mist_level in ambient.wgsl): .9 = on the meadows of the film */ mist: number;
   /** wind, 1 = film */
   wind: number;
 }

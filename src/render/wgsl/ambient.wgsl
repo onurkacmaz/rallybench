@@ -139,11 +139,13 @@ fn low_sun(dir: vec3f) -> vec3f {
 fn openness(xy: vec2f) -> f32 { return textureSampleLevel(openMap, linearClamp, (world_fold(vec3f(xy, 0)).xy - A.open.xy) * A.open.zw, 0.0).r; }
 /** Density of the banks of mist at a place, .12 .. 1. */
 fn mist_bank(xy: vec2f) -> f32 { return textureSampleLevel(openMap, linearClamp, (world_fold(vec3f(xy, 0)).xy - A.open.xy) * A.open.zw, 0.0).g; }
-/** Density of the mist by its height (world z), 1 at 5 m. */
-fn mist_level(z: f32) -> f32 { return exp(min((5.0 - z) / 2.6, .9)); }
+/** Density of the mist by its height (world z): 1 at 5 m, thinner above, and below the height where the exponent reaches F.mist it stays as it is there (.9 on the meadows of the film). */
+fn mist_level(z: f32) -> f32 { return exp(min((5.0 - z) / 2.6, F.mist)); }
+/** Integral of it from that height up to z. */
+fn mist_sum(z: f32) -> f32 { let knee = 5.0 - 2.6 * F.mist; let most = exp(F.mist); return most * min(z - knee, 0.0) + 2.6 * (most - exp((5.0 - max(z, knee)) / 2.6)); }
 /** Optical depth of the ground mist of the evening on the last l metres before the point p; dir = direction of the ray away from the viewer (ext_b_air.mist). */
 fn ground_mist(p: vec3f, dir: vec3f, l: f32) -> f32 {
-  let dz = -dir.z * l; let a = mist_level(p.z); var mean = a; if (abs(dz) >= .05) { mean = max((a - mist_level(p.z + dz)) * 2.6 / dz, 0.0); }
+  let dz = -dir.z * l; let a = mist_level(p.z); var mean = a; if (abs(dz) >= .05) { mean = max((mist_sum(p.z + dz) - mist_sum(p.z)) / dz, 0.0); }
   let r = dir.xy * min(l, 6.24 / max(abs(dir.z), 1e-3)); return mean * l * .00325 * (mist_bank(p.xy - r * .06) + mist_bank(p.xy - r * .30) + mist_bank(p.xy - r * .56) + mist_bank(p.xy - r * .84));
 }
 
