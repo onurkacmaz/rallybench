@@ -1,6 +1,7 @@
 /** How a part hangs that has come loose: turned about the place that still holds it, as far down as that or the road lets it, trembling in the wind. A function of the time, so the replay can run any way. */
 import type { Floor } from './fall.ts';
 import { displace } from './field.ts';
+import { infoOf } from './parts.ts';
 import { ID, type Dent, type Fate } from './types.ts';
 
 /** What a loose part has around it at a moment, all in car space. v: speed of the car, m/s · up: 1 = the car stands on its wheels, −1 = on its roof · road: height of the ground below a place · bent: how far the metal has been pushed at a place · points: the outermost ones of the part, bent as they are */
@@ -54,8 +55,8 @@ export function hang(id: number, f: Fate, t: number, A: Around, m: Float64Array 
     }
     // one bracket is broken: that end slips over the edge of the bumper and hangs there, the lamps look at the road
     case ID.pod: { const k = a <= 0 ? 0 : 1 - Math.exp(-6 * a) * Math.cos(14.5 * a); turn(m, at(-s * .34, 1.97, .545), -.34 * k + shake(6.5, .028), s * .12 * k + shake(5.2, .012, 1), s * (.15 + .08 * f.seed) * k + shake(4.1, .012, 2)); m[14] += .012 * k; break; }
-    // folded back against the window, and it droops
-    case ID.mirrorL: case ID.mirrorR: { const e = id === ID.mirrorL ? -1 : 1, k = drop(a, .13, .32), p = at(e * .765, .55, .97); turn(m, p, 0, 0, -e * ((.85 + .45 * f.seed) * k + shake(7.3, .05))); turn(m, p, (.20 + .25 * f.force) * k + shake(5.9, .045, 1), 0, 0); m[12] += e * .025 * k; break; }
+    // folded back against the window about the foot of its arm, and it droops
+    case ID.mirrorL: case ID.mirrorR: { const e = id === ID.mirrorL ? -1 : 1, k = drop(a, .13, .32), { lo, hi } = infoOf(id), p = at(e < 0 ? hi[0] - .015 : lo[0] + .015, hi[1] - .04, lo[2] + .05); turn(m, p, 0, 0, -e * ((.85 + .45 * f.seed) * k + shake(7.3, .05))); turn(m, p, (.20 + .25 * f.force) * k + shake(5.9, .045, 1), 0, 0); m[12] += e * .025 * k; break; }
     // one foot is torn off
     case ID.spoiler: { const k = drop(a, .09, .3); turn(m, at(-s * .18, -1.29, 1.44), -(.02 + .03 * wind) * k + shake(9.2, .016), s * .034 * k + shake(8.1, .010, 1), -s * .085 * k + shake(5.3, .008, 2)); break; }
     case ID.scoop: { const k = drop(a, .08, .35); turn(m, at(0, -.285, 1.472), (.05 + .04 * f.force + .11 * Math.min(1, wind)) * k + shake(9.7, .035), s * .03 * k + shake(6.7, .012, 1), 0); m[14] += .005 * k; break; }

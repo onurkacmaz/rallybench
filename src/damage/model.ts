@@ -115,8 +115,8 @@ export class Damage implements DamageState {
     const depth = o.press?.dent?.depth ?? 0, front = Math.max(0, -q.ny), rear = Math.max(0, q.ny), side = Math.abs(q.nx), top = Math.max(0, -q.nz), tall = !ground && Math.max(q.top, q.z) > .8 ? 1 : .6;
     for (let i = 1; i < COUNT; i++) {
       const f = this.fate[i], pane = i >= FIRST_PANE, mirror = i === ID.mirrorL || i === ID.mirrorR; if (f.gone < Infinity || this.by[i]) continue; const I = infoOf(i); let w = this.share(i, q, ground, .6 * depth); if (I.from) w *= I.from === 'front' ? front : I.from === 'rear' ? rear : I.from === 'side' ? side : top;
-      // a hard blow shakes the rest of the car as well
-      const shock = i === ID.windscreen ? (.6 * front + (q.y > .1 && q.y < 1.1 ? .75 : .3) * side + .2 * rear) * tall : i === ID.rear ? (.55 * rear + .14 * (front + side)) * tall : pane ? .11 : i === ID.spoiler ? .35 * rear + .1 * front : i === ID.bonnet ? .3 * front : mirror ? .02 : 0; w = Math.max(w, shock); if (pane && top > .5) w *= i === ID.windscreen ? 3.4 : 2.4;
+      // a hard blow shakes the rest of the car as well. The mirrors stand on thin arms: from about 25 km/h on they fold, first the one on the side of the blow
+      const shock = i === ID.windscreen ? (.6 * front + (q.y > .1 && q.y < 1.1 ? .75 : .3) * side + .2 * rear) * tall : i === ID.rear ? (.55 * rear + .14 * (front + side)) * tall : pane ? .11 : i === ID.spoiler ? .35 * rear + .1 * front : i === ID.bonnet ? .3 * front : mirror ? ground ? .02 : .035 + .03 * f.seed + ((q.x < 0) === (i === ID.mirrorL) ? .09 * side : 0) : 0; w = Math.max(w, shock); if (pane && top > .5) w *= i === ID.windscreen ? 3.4 : 2.4;
       let more = dv * w; if (smash > 0 && (mirror || i >= FIRST_LAMP && !pane)) more = Math.max(more, smash * (1 - sst(.06, .12, 1 - this.share(i, q, ground, 0)))); if (more <= .001) continue;
       this.load[i] += more; if (i === ID.windscreen) { this.star(q, t, c); continue; } const all = Math.sqrt(this.borne[i] + this.load[i] ** 2);
       if (all >= I.gone) this.lose(i, t, q, all / I.gone * .6); else if (all >= I.loose && f.loose === Infinity) this.loosen(i, t, c, q, all / I.gone);
