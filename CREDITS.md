@@ -24,6 +24,7 @@ The crashes sound from recordings by people on [Freesound](https://freesound.org
 * Menu, instruments and signs use **Trollvei**, a typeface that a program drew for this game (`src/ui/build/`). Licence as the other assets.
 * The display on the steering wheel is a text of the Blender scene. Its 54 characters (`src/ui/dashfont.ts`) have the outlines of the font that Blender gives to every new text object; it is part of Blender and carries no licence text of its own.
 * Lettering on car, suit and cabin came into the textures as pictures, set with typefaces of macOS. No typeface file is included.
+* Lettering on Hoshi 22R and Kobold RX43 is set with Russo One, Barlow Condensed, Saira Extra Condensed and Protest Revolution ([SIL Open Font License](https://openfontlicense.org)); it came into the textures as pictures, no typeface file is included.
 * The X logo beside the links to the author belongs to X Corp. and is not part of our licence.
 
 ## Code

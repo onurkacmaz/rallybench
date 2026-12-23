@@ -23,6 +23,8 @@ import { fingerprint, Recorder, round, type Recorded } from './record.ts';
 import { Ghost, loadBest, saveBest, Tape, TAPE_HZ, type Best } from './tape.ts';
 import { clamp, sst } from './mat.ts';
 import { Damage } from '../damage/model.ts';
+import { useParts } from '../damage/parts.ts';
+import { CARS, type CarSpec } from '../cars.ts';
 import type { DamageNow } from '../damage/types.ts';
 import { cos, hypot, sin } from '../physics/num.ts';
 
@@ -37,7 +39,7 @@ const LOST = 15;
 const CYCLE: CameraMode[] = ['cockpit', 'driver', 'bonnet', 'chase'], WATCH: CameraMode[] = ['trackside', 'cockpit', 'chase', 'free'];
 
 export class Game {
-  readonly track: Track; settings: Settings; readonly input = new Input();
+  readonly track: Track; settings: Settings; readonly input: Input; /** which car drives */ readonly spec: CarSpec;
   /** state of the car for this picture */
   readonly car: CarState = newCarState();
   /** what happened since the last picture */
@@ -60,16 +62,16 @@ export class Game {
   auto = false;
   /** Do the times count? false = nothing is read from the browser or kept there, no ghost (tests). */
   get counts() { return this.keep; }
-  set counts(v: boolean) { this.keep = v; this.best = v ? loadBest() : null; this.hud.best = this.best?.time ?? null; if (!v) this.ghost = null; }
+  set counts(v: boolean) { this.keep = v; this.best = v ? loadBest(this.spec.id) : null; this.hud.best = this.best?.time ?? null; if (!v) this.ghost = null; }
   /** seconds of the replay; speed of the replay, 0 = stands */
   playT = 0; playRate = 1;
 
   private keep = true; private cams: Cameras; private director: Director; /** the slow look at the car before the first start */ private intro = false; /** the camera in front of which the car stops */ private last: Shot = STOP; private anchorX = 0; private anchorY = 0; private rockX = 0; private rockY = 0; private rocking = 0; private rest = 0; private helmet = new Helmet(); private a = newCarState(); private b = newCarState(); private left = 0; /** 60 states of the car a second, from the countdown to the stop behind the finish */ readonly tape = new Tape(); private record = new Recorder(); private tick = 0; private best: Best | null; private ghostCar = newCarState(); private mode: DriverMode = { analogSteer: false, analogPedals: false, help: .5, gearbox: 'auto' }; private inp = newInput();
   private clock = 0; private count = 0; private before: Phase = 'drive'; private counting = false; private t0 = 0; private pen = 0; /** times at the splits with the penalties, to compare with the best run */ private totals: number[] = []; private nextSplit = 0; private top = 0; private lastS = 0; private wrong = 0; /** metres driven and seconds spent beside the road, and where it was left */ private out = 0; private away = 0; private outS = 0; private flip = 0; private stuck = 0; private watch: CameraMode = 'trackside'; private noteAt = 0; private P = centrePoint(); private fps = 60; private evAt = 0; private brAt = 0; private endT = 0;
 
-  /** `run` is not needed any more (the track knows the run of the film) and may be null. */
-  constructor(track: Track, run: unknown = null, settings: Settings = DEFAULT_SETTINGS) {
-    void run; this.track = track; this.settings = { ...settings }; this.body = new Car(track); this.body.events = this.events; const hurt = this.hurt = new Damage(track); this.damage = { state: hurt, t: 0 }; hurt.onEvent = e => { this.events.push(e); }; this.body.body.onTouch = q => { if (this.phase !== 'menu') hurt.touch(q, this.tick / 480, this.body); }; this.broken = this.body.body.broken; this.driver = new Driver(this.body); this.ai = new Ai(this.body, new Plan(track, PACE, FINISH + 74)); this.cams = new Cameras(track); this.director = new Director(track); this.view = this.cams.view; this.notes = paceNotes(track); this.best = loadBest();
+  /** `run` is not needed any more (the track knows the run of the film) and may be null. Another car = another session; it can take over the input of the last one. */
+  constructor(track: Track, run: unknown = null, settings: Settings = DEFAULT_SETTINGS, spec: CarSpec = CARS.varg, input = new Input()) {
+    void run; this.track = track; this.input = input; this.spec = spec; useParts(spec); this.settings = { ...settings }; this.body = new Car(track, spec.physics); this.body.events = this.events; const hurt = this.hurt = new Damage(track); this.damage = { state: hurt, t: 0 }; hurt.onEvent = e => { this.events.push(e); }; this.body.body.onTouch = q => { if (this.phase !== 'menu') hurt.touch(q, this.tick / 480, this.body); }; this.broken = this.body.body.broken; this.driver = new Driver(this.body); this.ai = new Ai(this.body, new Plan(track, PACE, FINISH + 74)); this.cams = new Cameras(track, spec.own?.bonnet); this.director = new Director(track); this.view = this.cams.view; this.notes = paceNotes(track); this.best = loadBest(spec.id);
     this.hud = { phase: 'menu', countdown: COUNT, time: 0, speed: 0, gear: 1, rpm: 0, progress: 0, toGo: FINISH - START, splits: [], best: this.best?.time ?? null, note: null, wrongWay: false, offRoad: false, result: null, fps: 60, penalties: 0 }; this.toMenu(); this.update(0);
   }
 
@@ -112,7 +114,7 @@ export class Game {
 
   private fine(sec: number) { this.pen += sec; }
   private clear() { this.clock = 0; this.pen = 0; this.totals = []; this.nextSplit = 0; this.top = 0; this.counting = false; this.tape.clear(); this.hurt.clear(); this.tick = 0; this.wrong = this.out = this.flip = this.stuck = this.rest = this.rocking = 0; this.noteAt = 0; const h = this.hud; h.splits = []; h.result = null; h.wrongWay = h.offRoad = false; h.note = null; h.penalties = 0; h.time = 0; }
-  private line(count: number) { this.phase = 'countdown'; this.count = count; this.intro = false; this.clear(); this.body.body.mend(); this.put(START, 0, 0); this.cams.jump(); this.input.clear(); this.inp.shiftUp = this.inp.shiftDown = false; this.listen(); this.record.start(Math.round(count / DT), this.mode, fingerprint(this.track)); if (this.keep) this.best ??= loadBest(); this.hud.best = this.best?.time ?? null; }
+  private line(count: number) { this.phase = 'countdown'; this.count = count; this.intro = false; this.clear(); this.body.body.mend(); this.put(START, 0, 0); this.cams.jump(); this.input.clear(); this.inp.shiftUp = this.inp.shiftDown = false; this.listen(); this.record.start(Math.round(count / DT), this.mode, fingerprint(this.track, this.spec.physics)); if (this.keep) this.best ??= loadBest(this.spec.id); this.hud.best = this.best?.time ?? null; }
   private put(s: number, d: number, v: number) { this.body.place(s, d, 0, v); this.driver.reset(); this.ai.reset(); this.helmet.reset(); this.body.write(this.a); this.body.write(this.b); this.left = 0; this.lastS = s; this.flip = this.stuck = this.out = this.away = this.wrong = 0; this.outS = s; this.anchorX = this.anchorY = this.rockX = this.rockY = 1e9; this.tape.jump(); this.hurt.lift(this.tick / 480); this.cams.jump(); }
 
   // ---------------------------------------------------------------- one picture
@@ -181,7 +183,7 @@ export class Game {
 
   private finish(time: number) {
     const total = time + this.pen, splits = this.hud.splits.map(q => q.time), player = !this.auto && this.keep, old = player ? this.best : null, best = player && (!old || total < old.time); this.phase = 'finish'; this.last = stopFor(this.body.speed); this.endT = 0; this.counting = false; this.clock = time; this.hud.wrongWay = this.hud.offRoad = false; this.hud.result = { time: total, splits, penalties: this.pen, best, previousBest: old?.time ?? null, topSpeed: this.top, driver: player ? 'player' : 'computer' }; this.record.stop(); if (!this.auto) this.hud.result.record = this.record.text();
-    const d = this.driver.out, a = this.ai.out; if (!this.auto) { this.ai.reset(); a.steer = d.steer; a.throttle = 0; a.brake = d.brake; } if (best) { this.best = { time: total, splits: this.totals, ghost: Ghost.from(this.tape, this.t0, this.tape.seconds) }; saveBest(this.best); }
+    const d = this.driver.out, a = this.ai.out; if (!this.auto) { this.ai.reset(); a.steer = d.steer; a.throttle = 0; a.brake = d.brake; } if (best) { this.best = { time: total, splits: this.totals, ghost: Ghost.from(this.tape, this.t0, this.tape.seconds) }; saveBest(this.best, this.spec.id); }
   }
 
   private play(dt: number) {

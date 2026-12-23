@@ -16,8 +16,10 @@ const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const hash = (a: number, b: number) => { let x = Math.imul(a ^ Math.imul(b, 0x9E3779B1), 0x85EBCA6B); x = Math.imul(x ^ (x >>> 13), 0xC2B2AE35); return (x ^ (x >>> 16)) >>> 0; };
 /** numbers per wheel in a snapshot: place, direction of the way, speed over the ground, speed of the tread, water, dirt, soft, on the ground, slope of the ground, heading of the wheel, slip along and across */
 const W = 17, CARV = 4 * W, TIP = CARV + 3, SNAP = TIP + 9;
-/** mouth of the exhaust, middle of the rear bumper (car space) */
-const MOUTH = [.4125, -1.99, .33], TAIL = [0, -1.75, .1];
+const EXHAUST = [.4125, -1.99, .33];
+/** mouth of the exhaust of the car that drives, middle of the rear bumper (car space) */
+export const MOUTH = [...EXHAUST]; const TAIL = [0, -1.75, .1];
+export function exhaustAt(p: readonly number[] = EXHAUST) { for (let k = 0; k < 3; k++) MOUTH[k] = p[k]; }
 interface Aim { fx?: number; fy?: number; v?: number; hx?: number; hy?: number; spin?: number; water?: number; p?: number[] }
 
 /** How much of everything, 1 = as chosen below. The film shows about a third of the water that such a car moves; the game shows more of it. */

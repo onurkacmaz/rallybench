@@ -110,7 +110,8 @@ export class Cameras {
   private thrown = [0, 0, 0];
   private sideNow = 0;
 
-  constructor(track: Track) { this.track = track; }
+  /** bonnet: place of the camera over the bonnet, when that is higher than on the car of the film */
+  constructor(track: Track, bonnet?: readonly [number, number, number]) { this.track = track; if (bonnet) this.bonnet = base({ p: [...bonnet], t: [0, 8, bonnet[2] - .38] }); }
 
   /** Next picture starts from scratch (new run, reset, replay). */
   jump() { this.last = ''; }

@@ -3,6 +3,7 @@
  *
  *   input → Game.update(dt) → cameras, weather → FrameInput → Renderer.render → interface → sound
  */
+import { CARS, carOf, type CarId } from '../cars';
 import type { HudState, Phase, Settings } from '../types';
 import { DEFAULT_SETTINGS } from '../types';
 import { initGpu, Unsupported, type Gpu } from '../core/gpu';
@@ -35,9 +36,9 @@ export class App {
   private robot: Robot | null = null; private raf = 0; private last = 0; private lastDraw = 0; private time = 0; private since = 0; private pictures = 0; private settle = SETTLE; private dead = false; private faults = 0; private phase: Phase | '' = ''; private idleMouse = 0; private wake: WakeLockSentinel | null = null; private outside = mat4.create(); /** the look of the damaged car has arrived */ private damaged: Promise<void> = Promise.resolve();
 
   constructor(readonly canvas: HTMLCanvasElement, readonly p: Params) {
-    this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
+    this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.car && p.car in CARS) this.settings.car = p.car as CarId; if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
     canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none';
-    if (p.ui) this.ui = new UI(document.body, this.settings, { start: () => this.go(() => this.game?.start()), restart: () => this.go(() => this.game?.restart()), resume: () => this.go(() => this.game?.resume()), menu: () => this.game?.toMenu(), replay: () => this.game?.replay(), settings: s => this.use(s), fullscreen: () => this.fullscreen() }, { test: p.test || undefined });
+    if (p.ui) this.ui = new UI(document.body, this.settings, { start: () => { const f = () => this.go(() => this.game?.start()); if (this.changing) void this.changing.then(f); else f(); }, restart: () => this.go(() => this.game?.restart()), resume: () => this.go(() => this.game?.resume()), menu: () => this.game?.toMenu(), replay: () => this.game?.replay(), settings: s => this.use(s), car: id => this.change(id), fullscreen: () => this.fullscreen() }, { test: p.test || undefined });
   }
 
   // ---------------------------------------------------------------- start
@@ -52,12 +53,12 @@ export class App {
   private stop() { this.dead = true; cancelAnimationFrame(this.raf); this.sound.hide(true); }
 
   private async load() {
-    const p = this.p, loading = new Loading((x, step, detail) => this.ui?.loading(x, step, detail), () => this.files.note, () => this.files.online); this.times = loading.times; if (!navigator.gpu) throw new Unsupported('This browser has no WebGPU.'); const gpu = this.gpu = await initGpu(r => this.lost(r)), loader = this.files; loader.onProgress = loading.arrived; await loader.init();
-    const track = this.track = await loading.run('Stage', 2, async () => { const [a, b] = await Promise.all([loader.pack('stage/track.pack'), loader.pack('stage/run.pack')]), [x, y, z] = await Promise.all([a.get('x'), a.get('y'), a.get('z')]); this.ui?.setTrack(x, y, z, a.meta.length); return Track.from(a, b); }); if (this.ui) this.ui.board = () => fingerprint(track);
-    const S = this.scene = new Scene(gpu, this.canvas, track, p, { w: p.w, h: p.h }); if (p.car) S.R.car.car.folder = p.car; this.stats = new Stats(S.R, this.pace); this.hooks();
+    const p = this.p, loading = new Loading((x, step, detail) => this.ui?.loading(x, step, detail), () => this.files.note, () => this.files.online); this.times = loading.times; if (!navigator.gpu) throw new Unsupported('This browser has no WebGPU.'); const gpu = this.gpu = await initGpu(r => this.lost(r)), loader = this.files; loader.onProgress = loading.arrived; const spec = carOf(p.film !== null ? 'varg' : this.settings.car); loader.car = spec.own ? spec.folder : ''; await loader.init();
+    const track = this.track = await loading.run('Stage', 2, async () => { const [a, b] = await Promise.all([loader.pack('stage/track.pack'), loader.pack('stage/run.pack')]), [x, y, z] = await Promise.all([a.get('x'), a.get('y'), a.get('z')]); this.ui?.setTrack(x, y, z, a.meta.length); return Track.from(a, b); }); if (this.ui) this.ui.board = () => fingerprint(track, (this.game?.spec ?? spec).physics);
+    const S = this.scene = new Scene(gpu, this.canvas, track, p, { w: p.w, h: p.h }); S.R.car.begin(spec); if (p.car && !(p.car in CARS)) S.R.car.car.folder = p.car; this.stats = new Stats(S.R, this.pace); this.hooks();
     await Promise.all([S.load(loader, loading, p.no), p.audio ? loading.tryRun('Sound', 1, () => this.sound.load(loader)) : null]);
     if (p.film !== null) { this.film = new FilmMoment(track, p.shot); await this.settleSize(); return; }
-    this.game = new Game(track, null, this.settings); this.game.counts = !p.test; if (p.cam) this.game.camera = this.game.menuCamera = p.cam; await loading.run('Shaders', 2, () => this.warmUp(x => loading.part('Shaders', x))); this.use(this.settings); loader.release();
+    this.game = new Game(track, null, this.settings, spec); this.game.counts = !p.test; if (p.cam) this.game.camera = this.game.menuCamera = p.cam; await loading.run('Shaders', 2, () => this.warmUp(x => loading.part('Shaders', x))); this.use(this.settings); loader.release();
   }
 
   /** Everything that will be drawn is drawn once behind the loading screen: shaders are compiled, textures arrive, buffers get their size. */
@@ -149,6 +150,15 @@ export class App {
   private enter(ph: Phase) { const old = this.phase; this.phase = ph; if (ph === 'pause') this.settle = 0; if (old === 'pause') { this.pace.fresh(); this.lastDraw = 0; } else if (ph === 'countdown' || ph === 'replay' || ph === 'menu') this.scene.restart(this.game!); this.keepAwake(); }
   /** New settings, also while driving. */
   use(s: Settings) { this.settings = { ...s }; if (this.p.grain !== null) this.settings.grain = this.p.grain; this.preset(); this.game?.setSettings(this.settings); this.sound.settings(this.settings); this.settle = SETTLE; }
+  /** Somebody has chosen another car in the menu. The present one stays in the picture until the other is there; then a new session begins with it. */
+  private change(id: CarId): Promise<boolean> { if (this.changing) return Promise.resolve(false); const p = this.changing = this.changeTo(id).finally(() => { this.changing = null; }); return p; }
+  private changing: Promise<boolean> | null = null;
+  private async changeTo(id: CarId): Promise<boolean> {
+    const G = this.game, spec = carOf(id); if (!G || G.phase !== 'menu') return false; if (spec === G.spec) return true;
+    try { await this.damaged; await this.scene.R.car.dress(spec, this.files); } catch (e) { console.warn('the car stays as it is:', String(e)); return false; }
+    const next = new Game(this.track, null, this.settings, spec, G.input); next.counts = !this.p.test; next.camera = G.camera; next.menuCamera = G.menuCamera; this.game = next; this.settings.car = id; this.settle = SETTLE; this.scene.restart(next);
+    this.damaged = this.scene.R.car.loadDamage(this.files).catch(e => console.warn('damage will not be seen:', String(e))); return true;
+  }
   private toggleHud() { const s = { ...this.settings, hud: !this.settings.hud }; this.settings = s; this.ui?.setSettings(s); saveSettings(s); this.game?.setSettings(s); }
   private fullscreen() { const d = document, nav = navigator as any; if (d.fullscreenElement) { nav.keyboard?.unlock?.(); d.exitFullscreen().catch(() => {}); } else d.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => nav.keyboard?.lock?.(['Escape'])).catch(() => {}); }
   /** The mouse pointer goes away while driving. */

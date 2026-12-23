@@ -1,10 +1,11 @@
 /** The parts that can get loose: where they sit and what they bear. */
 import { ID, PARTS, type DamageNow, type PartName } from './types.ts';
+import type { CarSpec } from '../cars.ts';
 
 /** Box around the part (car space), speed that a blow at this place has to take away until it gets loose / comes off (lamps and panes: cracked / broken), m/s; `from`: only blows from there count (front, rear, side, top). `mass` kg and `drag` for the flight. Windscreen: `loose` = load of a hard blow, the rest is in model.ts. */
 export interface PartInfo { lo: readonly [number, number, number]; hi: readonly [number, number, number]; loose: number; gone: number; from?: 'front' | 'rear' | 'side' | 'top'; mass: number; }
 const I = Infinity;
-export const INFO: Record<PartName, PartInfo> = {
+const FILM: Record<PartName, PartInfo> = {
   body: { lo: [-.9, -1.84, .2], hi: [.9, 2.02, 1.5], loose: I, gone: I, mass: 900 },
   bumperF: { lo: [-.9, 1.6, .24], hi: [.9, 2.02, .54], loose: 3.0, gone: 8.5, mass: 7 },
   bonnet: { lo: [-.65, .79, .67], hi: [.65, 1.94, .86], loose: 6, gone: 24, mass: 11 },
@@ -38,6 +39,12 @@ export const INFO: Record<PartName, PartInfo> = {
   rear: { lo: [-.59, -1.64, .92], hi: [.59, -1.32, 1.4], loose: 4.0, gone: 6.5, mass: 5 },
   windscreen: { lo: [-.7, .2, .85], hi: [.7, .8, 1.45], loose: 6.5, gone: I, mass: 12 },
 };
+/** Those of the car that drives now. */
+export const INFO: Record<PartName, PartInfo> = { ...FILM };
+/** Another car: its parts sit elsewhere, and what it does not have never breaks. */
+export function useParts(car: CarSpec) {
+  const own = car.own?.parts; for (const n of PARTS) INFO[n] = !own ? FILM[n] : own[n] ? { ...FILM[n], ...own[n] } : { ...FILM[n], loose: I, gone: I };
+}
 export const infoOf = (id: number) => INFO[PARTS[id]];
 export const centreOf = (id: number): [number, number, number] => { const i = infoOf(id); return [(i.lo[0] + i.hi[0]) / 2, (i.lo[1] + i.hi[1]) / 2, (i.lo[2] + i.hi[2]) / 2]; };
 /** Parts that sit on another part and leave with it. */

@@ -1,5 +1,7 @@
 /** Types that several modules share. Units: metres, seconds, radians, newtons. Signs as in docs/ARCHITECTURE.md (right turn, right side, nose up, roll to the right = positive). */
 
+import type { CarId } from './cars.ts';
+
 /** What the driver does. Pedals 0…1. */
 export interface DriveInput {
   /** −1 full left … +1 full right */
@@ -97,6 +99,8 @@ export type Phase = 'loading' | 'menu' | 'countdown' | 'drive' | 'pause' | 'fini
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 
 export interface Settings {
+  /** which car (src/cars.ts) */
+  car: CarId;
   quality: Quality;
   /** output pixels per CSS pixel is limited so that the longer side stays below this */
   maxPixels: number;
@@ -116,7 +120,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  quality: 'high', maxPixels: 2560, motionBlur: 1, grain: 1, fov: 66, cameraShake: 1, gearbox: 'auto', steeringHelp: .5, units: 'km/h', hud: true, volume: .8, engineVolume: 1, effectsVolume: 1,
+  car: 'varg', quality: 'high', maxPixels: 2560, motionBlur: 1, grain: 1, fov: 66, cameraShake: 1, gearbox: 'auto', steeringHelp: .5, units: 'km/h', hud: true, volume: .8, engineVolume: 1, effectsVolume: 1,
 };
 
 /** Times of a run, seconds. */

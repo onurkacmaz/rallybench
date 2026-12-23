@@ -42,6 +42,8 @@ One *set* = one `.pack` + its atlas pictures. Sets: `cabin`, `driver`, `wheel`, 
 | `A_fill.avif` | inside sets only: light of the film's four soft lamps in the cabin (irradiance / π, RGB, all bounces, gain 1), `sqrt(value / meta.fillScale)` |
 | `A_emit.avif` | only if needed: emitted colour of lit keys and labels, sRGB, times `meta.emitScale` |
 
+**`cars/<car>/`** – the outside of the other cars ([cars.md](cars.md)): `exterior.pack`, `exterior_base / nrm / orm / emit / prt0…7.avif` and `hurt.pack` in the formats of the set `exterior`; everything else comes from `car/`. `meta.car` = name of the car. An additional draw `glass_ws` is the windscreen seen from outside.
+
 **`car/pano.pack`** – the cabin seen from its middle, for reflections: `lobes` u8 `[24, 128, 256]` (equirectangular, car space, row 0 = straight up, column 0 = straight back, to the right = clockwise; `sqrt(value / scale[i])`), `mask` u8 `[128, 256]` (255 = open window), `tint` u8 `[128, 256, 3]` sRGB mean colour. `meta.pos` = the point.
 
 ---

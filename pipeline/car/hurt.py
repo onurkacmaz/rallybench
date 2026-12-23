@@ -1,6 +1,8 @@
 """The bodywork for the damaged car: hurt.raw.pack (squeeze it with pipeline/lib/squeeze.mjs). Plain Python with numpy.
 
-    python pipeline/car/hurt.py <folder with the unpacked packs: exterior/ cabin/ driver/ wheel/ glass/, in each ib.u32 pos.f32 meta.json, for exterior vb.u8 too> <ext_names.npz> <shells.npz> <out.raw.pack>
+    python pipeline/car/hurt.py <folder with the unpacked packs: exterior/ cabin/ driver/ wheel/ glass/, in each ib.u32 pos.f32 meta.json, for exterior vb.u8 too> <ext_names.npz> <shells.npz> <out.raw.pack> [exterior_base.avif]
+
+A car without the lamp pod of the VARG R4 (pipeline/cars) has no shells: "-" in their place.
 
 The whole car keeps exterior.pack as it is. The damaged one uses the same vertices and
 - more of them: long edges are halved until the metal can bend (`mid`: pairs of vertices, the new one lies in the middle of both; the game makes them while loading). The rule looks only at the ends of an edge, so both sides of a seam are cut alike and no cracks open.
@@ -15,7 +17,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 import pack as PK
 
-geo, names, shells, out = sys.argv[1:5]; src = geo + "/exterior"
+geo, names, shells, out = sys.argv[1:5]; picture = sys.argv[5] if len(sys.argv) > 5 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/assets/car/exterior_base.avif"); src = geo + "/exterior"
 PARTS = "body bumperF bonnet pod mirrorL mirrorR bumperR spoiler scoop skirtL skirtR flapFL flapFR flapRL flapRR headL headR cornerL cornerR aux0 aux1 aux2 aux3 tailL tailR fog doorL doorR quarterL quarterR rear windscreen whole".split(); ID = {n: i for i, n in enumerate(PARTS)}
 meta = json.load(open(src + "/meta.json")); meta = meta.get("meta", meta); body = meta["nodes"][0]; assert body["name"] == "body"
 IB = np.fromfile(src + "/ib.u32", "<u4").reshape(-1, 3).astype(np.int64); VB = np.fromfile(src + "/vb.u8", "u1").reshape(-1, 20); Q = VB[:, :6].copy().view("<u2").astype(np.float64); lo, size = np.array(body["lo"]), np.array(body["size"]); P = lo + Q / 65535 * size
@@ -25,6 +27,7 @@ z = np.load(names); who = {int(t): str(n) for t, n in zip(z["tri"], z["name"])}
 def part(name, draw, c):
     """Part of a triangle: name of its object, name of its draw, its middle."""
     n = re.sub(r"\.\d+$", "", name); s = "L" if c[0] < 0 else "R"; draw = draw.replace("_far", "")
+    if draw == "glass_ws": return "body"                                                # seen from outside the windscreen of the other cars stays whole
     if draw.startswith("glass_"): return "rear" if "rear" in draw else ("door" if "door" in draw else "quarter") + draw[-1].upper()
     if draw == "stickers": return ("door" if n.startswith("DECAL_RADIO") else "quarter") + s
     if n.startswith("FRIT_REAR") or n.startswith("RWIPER"): return "rear"
@@ -83,14 +86,14 @@ def fill(mask, title, corner, bend):
     return new, by
 
 
-UV = VB[:, 16:20].copy().view("<u2") / 65535; from PIL import Image; IMG = np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/assets/car/exterior_base.avif")).convert("RGB")).astype(float); paint = lambda u: IMG[int(u[1] * (len(IMG) - 1)), int(u[0] * (len(IMG) - 1))]
+UV = VB[:, 16:20].copy().view("<u2") / 65535; from PIL import Image; IMG = np.asarray(Image.open(picture).convert("RGB")).astype(float); paint = lambda u: IMG[int(u[1] * (len(IMG) - 1)), int(u[0] * (len(IMG) - 1))]
 for n in ("bumperF", "bumperR", "mirrorL", "mirrorR", *sorted({x for x in N if x.startswith("LINER")})):
     liner = n not in ID; new, by = fill(N == n if liner else W == ID[n], n, *((150, .7) if liner else (125, .9)))
     if new: T, W, F, G, S, N = np.concatenate([T, new]), np.concatenate([W, W[by]]), np.concatenate([F, F[by]]), np.concatenate([G, G[by]]), np.concatenate([S, np.zeros(len(new), bool)]), np.concatenate([N, N[by]])
 # the round shells of the lamp pod have holes on the side that nobody sees: the missing pieces come from the film's car (hurt_shells.py), as new vertices behind those of exterior.pack, all with the paint of one spot of the shell
-raw = len(P); s = np.load(shells); q, nq = s["P"], s["N"]; gap = np.zeros(len(q), bool)
+raw = len(P); s = np.load(shells) if shells != "-" else None; q, nq = (s["P"], s["N"]) if s else (np.zeros((0, 3, 3)),) * 2
 from scipy.spatial import cKDTree
-for i in range(4):
+for i in range(4 if s else 0):
     own = np.nonzero(s["which"] == i)[0]; k = np.nonzero((N == f"AUX_SHELL_{i}") & ~F)[0]; t = T[k]; r = np.random.default_rng(1).random((len(t), 400, 2)); r = np.where(r.sum(2, keepdims=True) > 1, 1 - r, r); at = P[t[:, 0]][:, None] + (P[t[:, 1]] - P[t[:, 0]])[:, None] * r[..., :1] + (P[t[:, 2]] - P[t[:, 0]])[:, None] * r[..., 1:]
     off = cKDTree(at.reshape(-1, 3)).query(q[own].mean(1))[0] > .0025; key = np.unique(np.round(q[own].reshape(-1, 3) / 1e-4), axis=0, return_inverse=True)[1].reshape(-1, 3); use = own[np.isin(key, key[off]).any(1)]
     v = T[k].ravel(); v = v[np.argmin(np.linalg.norm(P[v] - q[own[off]].mean((0, 1)), axis=1) + np.array([paint(u).max() for u in UV[v]]) / 100)]; n = len(use) * 3; b = np.repeat(VB[v][None], n, 0)
@@ -191,8 +194,8 @@ rooms = [small(np.minimum(r, cage(P, of == ID["bonnet"], seat))) for seat, r in 
 k = np.nonzero(crooms[0] > 0)[0]; d, near_ = cKDTree(cab[k]).query(cab[k], k=24, distance_upper_bound=.02, workers=-1)
 for r in crooms: r[k] = np.where(np.isfinite(d), np.append(r[k], 0)[near_], 255).min(1).astype(np.uint8)
 # the liners stand nearer to the tyres than the bodywork outside of them and could not go as far: it would leave them behind and they would come through it. So close to it they go along
-v = np.unique(T[liner]); o = np.setdiff1d(np.unique(T[~liner]), v); d, k = cKDTree(P[o]).query(P[v], distance_upper_bound=.07); k = np.where(np.isfinite(d), k, 0)
-for r in rooms: more = np.where(np.isfinite(d), r[o[k]].astype(float) * np.clip(1.6 - d / .044, 0, 1), 0); print("liners: vertices", len(v), "that go along with the bodywork", int((more > r[v]).sum())); r[v] = np.maximum(r[v], more.astype(np.uint8))
+v = np.unique(T[liner]); o = np.setdiff1d(np.unique(T[~liner]), v); d, k = cKDTree(P[o]).query(P[v].reshape(-1, 3), distance_upper_bound=.07); k = np.where(np.isfinite(d), k, 0)
+for r in rooms if len(v) else []: more = np.where(np.isfinite(d), r[o[k]].astype(float) * np.clip(1.6 - d / .044, 0, 1), 0); print("liners: vertices", len(v), "that go along with the bodywork", int((more > r[v]).sum())); r[v] = np.maximum(r[v], more.astype(np.uint8))
 # a part that can come off has one shape only, wherever one looks from: it lies on the road with it
 rooms[1] = np.where((of > 0) & (of < ID["headL"]), rooms[0], rooms[1]); room, croom = rooms[0], crooms[0]
 
