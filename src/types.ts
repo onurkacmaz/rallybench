@@ -147,8 +147,10 @@ export interface HudState {
   wrongWay: boolean; offRoad: boolean;
   /** free drive: no clock, no finish, no penalties; missing = against the clock */
   free?: boolean;
-  /** only in the free drive: 'stuck' = the wheels turn and the car stays, 'edge' = it was just put back from where the world ends */
+  /** only in the free drive: 'stuck' = the wheels turn and the car stays, 'edge' = it was just put back from deep in the wood beside the road */
   tell?: 'stuck' | 'edge' | null;
+  /** only in the free drive: how dark the picture is while the car goes over from one end of the road to the other, 0 … 1 */
+  dip?: number;
   result: RunResult | null;
   fps: number;
 }

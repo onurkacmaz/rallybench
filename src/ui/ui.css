@@ -292,7 +292,8 @@
 .hud { --dim: rgba(239, 234, 221, .86); position: absolute; inset: 0; opacity: 0; transition: opacity .25s; font-weight: 700; text-shadow: var(--shadow); }
 .hud > * { position: absolute; }
 .ui:is([data-phase=countdown], [data-phase=drive], [data-phase=replay]) .hud, .ui[data-phase=finish][data-page=drive] .hud { opacity: 1; }
-/* free drive: nothing is counted */
+/* free drive: the picture is dark for a moment while the car goes over to the other end of the road; nothing is counted */
+.hud > .dip, .hud.off > .dip { inset: 0; background: #060908; opacity: 0; visibility: visible; }
 .hud.free > .stage, .hud.free .togo, .hud.free .map .done { visibility: hidden; }
 .hud:not(.free) .mend { display: none; }
 .hud.off > *, .ui[data-phase=replay] .hud > :not(.replay) { visibility: hidden; }
