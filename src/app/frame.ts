@@ -63,7 +63,7 @@ export class FrameBuilder {
   flow = 1;
   readonly plane: RoadPlane; private look: Partial<FilmLook> & { exposureRange: number } = { exposureRange: RANGE }; private lens: Lens = { tanX: 1, tanY: 1 }; private inside = true;
   readonly input: FrameInput = {
-    time: 0, dt: 0, camera: mat4.create(), tanX: 1, tanY: 1, sun: 0, sunDir: [0, 1, 0], sunColor: [3.4, 2.4, 1.5], sky: 1, fog: 1, rain: 0, haze: .8, wind: [0, 0, 0], car: mat4.create(), speed: 0, sd: [0, 0], road: [0, 0, 1, 0], cockpit: true, shutter: SHUTTER.inside, lodScale: 1, state: null, events: [], cut: true, look: HERO, grain: 1, autoExposure: 1, lamps: { head: 1, aux: 1, tail: 1 },
+    time: 0, dt: 0, camera: mat4.create(), tanX: 1, tanY: 1, sun: 0, sunDir: [0, 1, 0], sunColor: [3.4, 2.4, 1.5], sky: 1, fog: 1, rain: 0, haze: .8, wind: [0, 0, 0], car: mat4.create(), speed: 0, sd: [0, 0], road: [0, 0, 1, 0], cockpit: true, ownEyes: false, shutter: SHUTTER.inside, lodScale: 1, state: null, events: [], cut: true, look: HERO, grain: 1, autoExposure: 1, lamps: { head: 1, aux: 1, tail: 1 },
   };
   constructor(track: Track, private over: Overrides = {}) { this.plane = new RoadPlane(track); }
 
@@ -76,7 +76,7 @@ export class FrameBuilder {
     const gust = calm ? 0 : Math.max(.15, .62 + .34 * drift(time * .21, 1) + .22 * drift(time * .67, 2)), turn = calm ? 0 : .35 * drift(time * .13, 3); i.wind[0] = gust * (WIND[0] * Math.cos(turn) - WIND[1] * Math.sin(turn)); i.wind[1] = gust * (WIND[0] * Math.sin(turn) + WIND[1] * Math.cos(turn));
     mat4.copy(i.car, v.car); i.speed = c.speed; i.sd[0] = c.s; i.sd[1] = c.d; i.road = this.plane.update(v.matrix, c.s);
     // the cameras on the bonnet and at the wheel are fixed to the body too, but they see the car from outside
-    const inside = i.cockpit = v.mode === 'cockpit' || (v.mode === 'trackside' && v.shot === 'cabin'); i.shutter = (inside || v.mode === 'bonnet' ? SHUTTER.inside : SHUTTER.outside) * (o.mb ?? st.motionBlur) * this.flow; i.lodScale = o.lod ?? lod * Math.min(1, Math.tan(v.fov * Math.PI / 360) / .649);     // a long lens brings far plants near: finer levels for them
+    i.ownEyes = v.mode === 'driver'; const inside = i.cockpit = v.mode === 'cockpit' || i.ownEyes || (v.mode === 'trackside' && v.shot === 'cabin'); i.shutter = (inside || v.mode === 'bonnet' ? SHUTTER.inside : SHUTTER.outside) * (o.mb ?? st.motionBlur) * this.flow; i.lodScale = o.lod ?? lod * Math.min(1, Math.tan(v.fov * Math.PI / 360) / .649);     // a long lens brings far plants near: finer levels for them
     i.near = v.mode === 'chase' ? .9 : undefined;     // twigs that brush the lens are cut away; car and ground are never that near
     i.state = c; i.events = g.events; i.damage = g.damage ?? null; i.cut = v.cut || inside !== this.inside; this.inside = inside; i.grain = o.grain ?? st.grain; i.look = inside ? INSIDE : late && i.sun > 0 ? mixLooks(OUTSIDE, LOW_SUN, i.sun, this.look) : OUTSIDE; return i;
   }

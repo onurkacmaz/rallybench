@@ -21,6 +21,8 @@ export interface FrameInput {
   road: [number, number, number, number];
   /** true: the camera sits in the car, cabin and glass are drawn over the world; false: the car stands in the world */
   cockpit: boolean;
+  /** the camera is where the eyes of the driver are: his head is not drawn, and the cabin is seen from a place the film never had */
+  ownEyes?: boolean;
   /** exposure time of the film camera in seconds, 0 = no motion blur */
   shutter: number;
   /** head lamps, lamp pod, tail lamps 0 … 1; the brake lamps follow the state of the car */

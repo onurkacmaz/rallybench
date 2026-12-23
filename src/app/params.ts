@@ -42,7 +42,7 @@ export interface Params {
   test: boolean;
 }
 
-const CAMS: CameraMode[] = ['cockpit', 'bonnet', 'chase', 'trackside', 'free'], QUALITIES: Quality[] = ['low', 'medium', 'high', 'ultra'];
+const CAMS: CameraMode[] = ['cockpit', 'driver', 'bonnet', 'chase', 'trackside', 'free'], QUALITIES: Quality[] = ['low', 'medium', 'high', 'ultra'];
 
 export function readParams(search = location.search): Params {
   const q = new URLSearchParams(search), num = (k: string) => { const v = q.get(k); return v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); }, on = (k: string, d: boolean) => q.has(k) ? !['0', 'false', 'off'].includes(q.get(k)!) : d;

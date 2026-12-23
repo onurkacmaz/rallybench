@@ -34,7 +34,7 @@ const GAIN = 8;
 const MOVED = 2.5, STUCK = 3.5, ROCKED = 8, ROCKING = 6.5;
 /** After so many seconds in the forest nobody finds the road again. */
 const LOST = 15;
-const CYCLE: CameraMode[] = ['cockpit', 'bonnet', 'chase'], WATCH: CameraMode[] = ['trackside', 'cockpit', 'chase', 'free'];
+const CYCLE: CameraMode[] = ['cockpit', 'driver', 'bonnet', 'chase'], WATCH: CameraMode[] = ['trackside', 'cockpit', 'chase', 'free'];
 
 export class Game {
   readonly track: Track; settings: Settings; readonly input = new Input();

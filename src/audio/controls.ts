@@ -130,7 +130,7 @@ export class Controls {
 
   /** Place and direction of the ears in the frame of the car. A jump of the camera is a cut: the synthesiser blends from the old place to the new one. */
   private listener(car: CarState, view: AudioView, dt: number) {
-    const r = this.row, c = Math.cos(car.yaw), n = Math.sin(car.yaw), still = view.mode === 'trackside' || view.mode === 'free', v = Math.hypot(car.vx, car.vy), m = view.matrix; let x: number, y: number, z: number, rx = 1, ry = 0; r[C.inside] = view.mode === 'cockpit' ? 1 : 0;
+    const r = this.row, c = Math.cos(car.yaw), n = Math.sin(car.yaw), still = view.mode === 'trackside' || view.mode === 'free', v = Math.hypot(car.vx, car.vy), m = view.matrix; let x: number, y: number, z: number, rx = 1, ry = 0; r[C.inside] = view.mode === 'cockpit' || view.mode === 'driver' ? 1 : 0;
     if (m && m.length >= 16) { const dx = m[12] - car.x, dy = m[13] - car.y; x = dx * c - dy * n; y = dx * n + dy * c; z = m[14] - car.z; rx = m[0] * c - m[1] * n; ry = m[0] * n + m[1] * c; const q = Math.hypot(rx, ry) || 1; rx /= q; ry /= q; }
     else if (view.mode === 'bonnet') { x = 0; y = .75; z = 1.05; }
     else {

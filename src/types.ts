@@ -92,7 +92,7 @@ export interface Weather {
   sky: number;
 }
 
-export type CameraMode = 'cockpit' | 'bonnet' | 'chase' | 'trackside' | 'free';
+export type CameraMode = 'cockpit' | 'driver' | 'bonnet' | 'chase' | 'trackside' | 'free';
 export type Phase = 'loading' | 'menu' | 'countdown' | 'drive' | 'pause' | 'finish' | 'replay';
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 
