@@ -26,7 +26,7 @@ import { saveSettings } from './settings';
 import { TimesPage, standing } from './times';
 import { List, SettingsRows, hint, type Nav } from './widgets';
 
-export interface UIEvents { start(): void; restart(): void; resume(): void; menu(): void; replay(): void; settings(s: Settings): void; /** another car; false = it did not arrive */ car?(id: CarId): Promise<boolean>; fullscreen(): void }
+export interface UIEvents { start(): void; /** free drive: from the start, no clock */ free?(): void; /** free drive: the car becomes whole */ repair?(): void; restart(): void; resume(): void; menu(): void; replay(): void; settings(s: Settings): void; /** another car; false = it did not arrive */ car?(id: CarId): Promise<boolean>; fullscreen(): void }
 /** test: nobody plays. The entry form stays away, no time is kept. Missing = the browser decides: one without a window or steered by a program belongs to a test. */
 export interface UIOptions { test?: boolean; /** table of the world, only for tests of the interface */ table?: Table }
 /** pad = the button of a gamepad, not a key */
@@ -101,10 +101,10 @@ export class UI {
   private menuPage(s: HudState): Page {
     const list: List = new List([
       { label: 'Start stage', note: this.way, run: () => { if (this.test || this.driver.entered) this.on.start(); else this.open(this.entryPage(true)); } },
-      { label: 'Car', note: ' ', run: () => this.open(this.carPage()) }, { label: 'Best times', note: s.best ? clock(s.best, 2, true) : '', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
+      { label: 'Free drive', note: 'no clock', run: () => this.on.free?.() }, { label: 'Car', note: ' ', run: () => this.open(this.carPage()) }, { label: 'Best times', note: s.best ? clock(s.best, 2, true) : '', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
       { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }]);
     const page = this.side('menu', h('header', '', h('h1', '', 'Trollvei 84'), h('p', '', 'Special stage 7, wet tarmac'), h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made), open = page.open;
-    page.open = () => { list.note(1, carOf(this.s.car).name); list.note(3, this.driver.entered ? this.driver.name : ''); open(); }; return page;
+    page.open = () => { list.note(2, carOf(this.s.car).name); list.note(4, this.driver.entered ? this.driver.name : ''); open(); }; return page;
   }
   /** Every car stands behind the page as soon as it is chosen. */
   private carPage(): Page {
@@ -121,8 +121,9 @@ export class UI {
     return new EntryForm(this.driver, first, [['Car', carOf(this.s.car).name], ['Stage', this.way || 'SS7'], ['Road', 'Wet tarmac']], { save: name => { this.driver = { ...this.driver, name, entered: true }; if (!this.test) saveDriver(this.driver); }, go: () => { if (first) this.on.start(); else this.close(); }, back: () => this.close() }, this.el.dataset.input !== 'touch', this.scores.any ? () => this.scores.remove(this.driver.id) : undefined);
   }
   private pausePage(s: HudState): Page {
-    const list = new List([{ label: 'Continue', run: () => this.on.resume() }, { label: 'Restart stage', run: () => this.on.restart() }, { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Leave stage', run: () => this.on.menu() }]);
-    return this.side('pause', h('header', '', h('h1', '', 'Paused'), h('p', '', `${clock(s.time, 1, true)}, ${distance(s.toGo, this.s.units)} to go`)), list, () => this.on.resume(), [this.gpu ? slowGpuNote(this.gpu) : null]);
+    const again = s.free ? [{ label: 'Repair car', run: () => this.on.repair?.() }, { label: 'Back to the start', run: () => this.on.free?.() }] : [{ label: 'Restart stage', run: () => this.on.restart() }];
+    const list = new List([{ label: 'Continue', run: () => this.on.resume() }, ...again, { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: s.free ? 'Main menu' : 'Leave stage', run: () => this.on.menu() }]);
+    return this.side('pause', h('header', '', h('h1', '', 'Paused'), h('p', '', s.free ? 'Free drive' : `${clock(s.time, 1, true)}, ${distance(s.toGo, this.s.units)} to go`)), list, () => this.on.resume(), [this.gpu ? slowGpuNote(this.gpu) : null]);
   }
   /** The run goes to the table of the world while the instruments still stand, so that the place is there with the time card. Runs of the computer and of tests stay here. */
   private send(s: HudState) { const r = s.result; this.world = null; if (!r || r.driver === 'computer' || this.test) return; this.table(); this.world = this.scores.send(r, this.driver.id, this.driver.name, this.s.gearbox, this.s.steeringHelp); }

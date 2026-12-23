@@ -14,6 +14,11 @@ sound(game.car, game.events); ui.update(game.hud, game.playRate);
 
 `start()` (countdown from 5), `restart()` (from 3), `demo(s)` (the computer drives), `replay()`, `endReplay()`, `pause()`, `resume()`, `reset()`, `toMenu()`. `game.broken[i]` = 1: thing i of `track.solids` lies on the ground. `game.counts = false`: nothing is read from the browser or stored there (tests); `result.driver` says who drove, a run of the computer never becomes a best time.
 
+**Free drive** (`roam(s)`, `game.free`): the same car on the same road, without countdown, clock, finish, penalties, ghost, tape and record. `rules()` is left out, `roaming()` stands in its place:
+* The world is solid for 24 m on both sides of the road and 118 m behind both of its ends. Beyond that, or after 2.5 s on its roof, the car is put back on the road, in the way in which it was going, at the ends facing the stage. Whoever is stuck only hears of it (`hud.tell`) and presses R.
+* `restart()` (Enter) repairs: the car is whole and stands on the road beside the place, posts and signs stand up again.
+* Steering help, the eyes of the driver and the chase camera follow the road both ways (`wayOn()` in `driver.ts`), and more than 5 m beside the middle nothing pulls the car back. `Driver.roam` is off on the stage: there the steps of the physics stay the same bit by bit, and with them the fingerprint and all records. `node test/free.test.ts`.
+
 ## Files
 
 | file | what |

@@ -39,7 +39,7 @@ VARG, HOSHI, KOBOLD, KESTREL, NORDLYS and all other brands on the cars, the name
 
 *Pictures of the running game, nothing is retouched.*
 
-One stage, three cars, one weather. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name and to follow the author on X: a plain link, nothing is checked.
+One stage, three cars, one weather. *Free drive* in the menu is the same road without clock, finish and penalties: both ways, and as far beside it as the trees let you. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name and to follow the author on X: a plain link, nothing is checked.
 
 ## What you need
 
@@ -67,7 +67,7 @@ A laptop with two graphics units may give the browser the slow one. If the pictu
 | Look back | `V` | B |
 | Look around, zoom | drag with any mouse button, wheel; from outside all the way round the car | right stick |
 | Instruments, full screen | `H`, `F` | |
-| Pause, restart | `Esc`, `Enter` | Menu, View |
+| Pause, restart (free drive: repair the car) | `Esc`, `Enter` | Menu, View |
 
 *Three hints.* Brake before the corner, not in it. For the hairpin: brake, turn in, one short pull at the handbrake, throttle. The dark water beside the line is deeper than it looks.
 

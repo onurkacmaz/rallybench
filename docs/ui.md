@@ -6,7 +6,7 @@
 
 ```ts
 import { UI, DashDisplay, loadSettings } from './ui';
-const ui = new UI(document.body, loadSettings(), { start, restart, resume, menu, replay, settings, fullscreen }, { test });   // test: nobody plays, see below
+const ui = new UI(document.body, loadSettings(), { start, free, repair, restart, resume, menu, replay, car, settings, fullscreen }, { test });   // test: nobody plays, see below
 ui.board = () => fingerprint(track);           // which table of the world belongs to this physics, asked for when it is needed
 ui.setTrack(x, y, z, length);                  // centre line of the stage in metres, any number of samples: all maps are drawn from it
 ui.loading(.4, 'Forest', '48 of 190 MB');      // the third argument is optional
@@ -22,6 +22,7 @@ if (dash.draw(car, hud)) upload(dash.canvas);
 * `F` (full screen) and `H` (instruments) are handled here, in every phase.
 * `ui.setSettings(s)`: settings that were changed somewhere else. The interface stores its own changes (`localStorage`: `trollvei84.settings`, `trollvei84.times`, `trollvei84.driver`, `trollvei84.world`) and reports them through `settings(s)`. Graphics and sharpness are stored only after somebody has chosen them; until then they follow from the measurement at the start.
 * `ui.unsupported(reason)`, `ui.deviceLost(reason)`, `ui.fatal(title, text)` end everything with a page. `ui.slowGpu(name)`: menu and pause say how to give the browser the faster graphics card.
+* `hud.free` (free drive): clock, times and the way to go are hidden, the pause offers *Repair car* and *Back to the start*, and `hud.tell` says why the car stands: `stuck` or `edge`. It needs no name, so the entry form does not come.
 * `hud: false` hides all instruments, also the start clock; the time at the finish and the time card still come.
 * Runs of the computer (`result.driver`) get into no list. With `test: true`, or in a browser that is steered by a program, there is no entry form and nothing is sent.
 * Penalties are explained when `hud.penalties` grows: "Back on the road" when the car stands, "Corner cut" below the clock when it drives on.

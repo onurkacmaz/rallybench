@@ -26,11 +26,16 @@ const toward = (x: number, goal: number, step: number) => x < goal ? Math.min(go
 /** The left foot: how fast it learns the pressure that the tyres hold (1/s, down and up again), and how much it gives way at once when a wheel slips too much. */
 const LOCK = { down: 8, up: 3.5, give: .8 };
 
+/** Free drive: which way along the road the car looks, 1 = that of the stage, −1 = back, 0 = across it or far beside it. */
+export const wayOn = (c: Car): number => { const k = cos(c.yaw - c.road.heading); return Math.abs(c.d) > 5 || Math.abs(k) < .5 ? 0 : k < 0 ? -1 : 1; };
+
 export class Driver {
   readonly out: Controls = newControls(); readonly car: Car;
   private key = 0; private gas = 0; private pedal = 0; private grip = 1; private lock = 1; private lockR = 1; private tread = 0; private still = 0; private wait = 0; private clutch = 0; private down = false;
   /** the brake key drives backwards */
   reverse = false;
+  /** Free drive: the road is followed both ways, and nothing pulls the car back to it. A run against the clock is driven without this, else the records would not fit any more. */
+  roam = false;
 
   constructor(car: Car) { this.car = car; }
   reset() { this.key = this.gas = this.pedal = this.tread = this.still = this.wait = this.clutch = 0; this.grip = this.lock = this.lockR = 1; this.reverse = this.down = false; const o = this.out; o.steer = o.throttle = o.brake = o.handbrake = o.clutch = 0; o.rear = 1; this.side = this.beat = 0; }
@@ -47,8 +52,8 @@ export class Driver {
   /** What it takes to follow the road from here: side acceleration, m/s², + = right. Looked up 60 times a second. */
   private side = 0; private beat = 0; private ahead = centrePoint();
   private look(v: number) {
-    const c = this.car, V = Math.sqrt(c.vel[0] * c.vel[0] + c.vel[1] * c.vel[1]); if (v < 3) { this.side = 0; return; }
-    const far = clamp(5 + V * .55, 7, 26), P = c.track.sample(c.s + far, this.ahead), d = clamp(c.d, 1.35 - P.edgeL, P.edgeR - 1.35) * .85, x = P.x + cos(P.heading) * d - c.pos[0], y = P.y - sin(P.heading) * d - c.pos[1];
+    const c = this.car, V = Math.sqrt(c.vel[0] * c.vel[0] + c.vel[1] * c.vel[1]); const way = this.roam ? wayOn(c) : 1; if (v < 3 || !way) { this.side = 0; return; }
+    const far = clamp(5 + V * .55, 7, 26), P = c.track.sample(c.s + way * far, this.ahead), d = clamp(c.d, 1.35 - P.edgeL, P.edgeR - 1.35) * .85, x = P.x + cos(P.heading) * d - c.pos[0], y = P.y - sin(P.heading) * d - c.pos[1];
     this.side = 2 * V * (x * c.vel[1] - y * c.vel[0]) / (Math.sqrt(x * x + y * y) * far);
   }
 

@@ -27,6 +27,7 @@ export class Hud {
   // corner
   private note = h('div', 'note'); private nOn = new Flag(this.note, 'on'); private nLeft = new Flag(this.note, 'left'); private nTight = new Flag(this.note, 'tight'); private nPlain = new Flag(this.note, 'plain'); private nGrade = new Txt(); private nText = new Txt(); private nNext = new Txt(); private nDist = new Txt(); private bar = h('i'); private arrow = markup('<svg class="arrow" viewBox="0 0 100 100"></svg>'); private drawn = -1; private lastBar = -1; private text = '';
   // map
+  private free = new Flag(this.el, 'free');
   private map = h('div', 'map'); private car = h('i', 'car'); private togo = new Txt(); private stage: StageMap | null = null; private pos: Place = { x: 0, y: 0, a: 0 }; private lastS = -1; private done: SVGPathElement | null = null; private doneAt = -1;
   // alarm, start, replay
   private alarm = h('div', 'alarm'); private aOn = new Flag(this.alarm, 'on'); private aText = new Txt(); private aHelp = new Txt(); private offSince = -1; private backEnd = -1; private more = 0;
@@ -39,7 +40,7 @@ export class Hud {
     for (let i = 0; i < 20; i++) { const s = h('i', i < DARK ? '' : i < DARK + 5 ? 'g' : i > DARK + 7 ? 'r' : 'a'); this.segs.push(s); rev.append(s); }
     this.note.append(this.arrow, txt('grade', this.nGrade), h('div', 'words', txt('text', this.nText), txt('next', this.nNext)), h('div', 'ahead', h('span', 'track', this.bar), txt('dist', this.nDist)));
     this.alarm.append(h('div', 'tape'), h('div', 'words', txt('big', this.aText), txt('small', this.aHelp)), h('div', 'tape')); this.map.append(this.car, txt('togo', this.togo));
-    this.keys.append(...driveHints()); this.replay.append(h('b', '', 'Replay'), txt('t', this.rTime), hint('← →', 'wind', 'Stick'), hint('Space', 'hold', 'A'), hint('C', 'camera', 'X'), hint('Esc', 'time card', 'Menu'), txt('rate', this.rRate));
+    const mend = hint('Enter', 'repair', 'View'); mend.classList.add('mend'); this.keys.append(...driveHints(), mend); this.replay.append(h('b', '', 'Replay'), txt('t', this.rTime), hint('← →', 'wind', 'Stick'), hint('Space', 'hold', 'A'), hint('C', 'camera', 'X'), hint('Esc', 'time card', 'Menu'), txt('rate', this.rRate));
     this.el.append(h('div', 'shade'), h('div', 'stage', h('div', 'now', this.time.el, pen), this.split, this.bestLine), this.note, this.map, h('div', 'cluster', rev, gear, h('div', 'v', this.speed.el, txt('unit', this.unit))), this.alarm, this.start.el, this.keys, this.replay);
   }
 
@@ -57,11 +58,11 @@ export class Hud {
 
   /** rate = speed of the replay: less than 1 in slow motion, 0 while it is held, ±4 while it is wound */
   update(s: HudState, rate = 1) {
-    const drive = s.phase === 'drive', go = s.phase === 'countdown', end = s.phase === 'finish';
+    const drive = s.phase === 'drive', go = s.phase === 'countdown', end = s.phase === 'finish', free = !!s.free, tell = drive && free ? s.tell : null; this.free.set(free);
     if (s.phase === 'replay') { const on = performance.now() - this.touched < 5000; this.rOn.set(on); if (on) { this.rTime.set(clock(s.time, 1, true)); this.rRate.set(!rate ? 'Held' : Math.abs(rate) > 1 ? `${rate < 0 ? '−' : ''}${Math.round(Math.abs(rate))}×` : rate < .9 ? 'Slow motion' : ''); } return; } this.rOn.set(false);
     if (s.time < this.before) this.lineEnd = this.backEnd = -1; this.before = s.time;                     // a new run
     // start: the clock says GO for another second, the first pace note takes its place
-    if (go) this.open = s.countdown <= 1; else if (!drive || s.time > .9) this.open = false; this.start.set(go ? s.countdown : this.open ? 0 : null); this.kOn.set(go);
+    if (go) this.open = s.countdown <= 1; else if (!drive || s.time > .9) this.open = false; this.start.set(go ? s.countdown : this.open ? 0 : null); this.kOn.set(go || (drive && free && s.time < 8));
     // time
     this.time.set(Math.min(s.time, 599.9) * 10); this.penOn.set(s.penalties > 0); if (s.penalties > 0) this.pen.set(`+${s.penalties.toFixed(0)} s`); this.noBest.set(!s.best); if (s.best) this.best.set(clock(s.best));
     let n = 0; for (let i = 0; i < s.splits.length; i++) if (s.splits[i].time > 0) n++;
@@ -84,7 +85,7 @@ export class Hud {
     this.togo.set(distance(s.toGo, this.units));
     // alarm
     if (s.offRoad && drive) { if (this.offSince < 0) this.offSince = s.time; } else this.offSince = -1;
-    const lost = this.offSince >= 0 && s.time - this.offSince > 2.5, back = s.time < this.backEnd; this.aOn.set(drive && (s.wrongWay || lost || back)); const key = this.pad ? 'Y' : 'R'; if (drive && s.wrongWay) { this.aText.set('Wrong way'); this.aHelp.set(`Turn round, or press ${key} to be put back (+5 s)`); } else if (lost) { this.aText.set('Off the road'); this.aHelp.set(`${key} puts you back (+5 s)`); } else if (back) { this.aText.set('Back on the road'); this.aHelp.set(`+${this.more.toFixed(0)} s`); }
+    const lost = this.offSince >= 0 && s.time - this.offSince > 2.5, back = s.time < this.backEnd; this.aOn.set(drive && (s.wrongWay || lost || back || !!tell)); const key = this.pad ? 'Y' : 'R'; if (tell === 'stuck') { this.aText.set('Stuck'); this.aHelp.set(`${key} puts you back on the road`); } else if (tell === 'edge') { this.aText.set('No way through'); this.aHelp.set('The wood is too dense here'); } else if (drive && s.wrongWay) { this.aText.set('Wrong way'); this.aHelp.set(`Turn round, or press ${key} to be put back (+5 s)`); } else if (lost) { this.aText.set('Off the road'); this.aHelp.set(`${key} puts you back (+5 s)`); } else if (back) { this.aText.set('Back on the road'); this.aHelp.set(`+${this.more.toFixed(0)} s`); }
   }
 
   private corner(q: HudState['note']) {

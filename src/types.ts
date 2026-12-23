@@ -145,6 +145,10 @@ export interface HudState {
   /** next corner for the pace note: metres to it, 1 = hairpin … 6 = flat out, side −1 / +1 */
   note: { distance: number; grade: number; side: number; text: string } | null;
   wrongWay: boolean; offRoad: boolean;
+  /** free drive: no clock, no finish, no penalties; missing = against the clock */
+  free?: boolean;
+  /** only in the free drive: 'stuck' = the wheels turn and the car stays, 'edge' = it was just put back from where the world ends */
+  tell?: 'stuck' | 'edge' | null;
   result: RunResult | null;
   fps: number;
 }

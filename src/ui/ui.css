@@ -292,6 +292,9 @@
 .hud { --dim: rgba(239, 234, 221, .86); position: absolute; inset: 0; opacity: 0; transition: opacity .25s; font-weight: 700; text-shadow: var(--shadow); }
 .hud > * { position: absolute; }
 .ui:is([data-phase=countdown], [data-phase=drive], [data-phase=replay]) .hud, .ui[data-phase=finish][data-page=drive] .hud { opacity: 1; }
+/* free drive: nothing is counted */
+.hud.free > .stage, .hud.free .togo, .hud.free .map .done { visibility: hidden; }
+.hud:not(.free) .mend { display: none; }
 .hud.off > *, .ui[data-phase=replay] .hud > :not(.replay) { visibility: hidden; }
 .hud.off > .replay, .ui[data-phase=finish] .hud.off > .stage { visibility: visible; }
 /* like a graduated filter in front of the lens: needed when the sky stands behind the figures, hardly seen in the cockpit */
@@ -376,6 +379,10 @@
 .clock.go b { color: var(--green); font-size: 1.15rem; }
 .startkeys { left: min(50%, calc(100% - 9.6rem)); bottom: .5rem; transform: translateX(-50%); display: flex; gap: .34rem; padding: .13rem .24rem; font-size: .2rem; font-weight: 500; text-shadow: none; background: var(--ink); opacity: 0; transition: opacity .25s; }
 .startkeys.on { opacity: 1; }
+/* one key more in the free drive: it must not reach the gear */
+.hud.free .startkeys { left: min(50%, calc(100% - 10.4rem)); }
+.slim .hud.free .startkeys { left: min(50%, calc(100% - 8.9rem)); }
+.slim .hud.free .startkeys > :nth-child(-n + 2) { display: none; }
 
 .replay { left: 0; right: 0; bottom: 0; padding: 1rem 4.9rem .5rem .6rem; display: flex; align-items: center; gap: .34rem; font-size: .2rem; font-weight: 500; background: linear-gradient(0deg, rgba(6, 9, 8, .7), rgba(6, 9, 8, 0)); opacity: 0; transition: opacity .4s; }
 .replay.on { opacity: 1; }
