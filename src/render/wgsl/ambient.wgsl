@@ -31,7 +31,7 @@ struct AmbientParams {
 
 // ---------------------------------------------------------------- the last part of the stage: the evening of the film's last shot
 /** How much of the evening there is: strength of the second sun, 0..1. The two suns never shine at the same time, the direction tells which one it is. */
-fn evening() -> f32 { return select(0.0, F.sun, F.sunDir.x < -.8); }
+fn evening() -> f32 { return F.sun * F.late; }
 /** Share of the sun that the wet ROAD mirrors. The film turns it down to .14 in its last shot, as if thin cloud stood before the sun, or half of the picture would burn out. Only for the mirror image of the sun in the road, not for its light. */
 fn sun_glitter() -> f32 { return 1.0 - .86 * evening(); }
 /** Factor on the colours of plants and land. The film paints them brighter in the cockpit shot (the game's colours) than in its last shot. k: small plants, ferns and moss 1, land beside the road .9, leaves of trees and shrubs .55, needles .4, bark, stone and road 0. */

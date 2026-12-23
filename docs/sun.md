@@ -57,6 +57,12 @@ python3 pipeline/sun/atlas.py tag=final                                         
 
 The soft light of the evening under the second sun (`evening.pack`, fifth strip of `ground_light.avif`) is still an estimate. To take in the real one: run both parts of `pipeline/light/bake_evening.py` with nothing else on the graphics card (next to other jobs it stood still), then `python pipeline/light/evening_pack.py part=light,ground`; the shaders and `ambient.ts` need no change.
 
+## Other roads, without Blender and without the film
+
+`bake_places.py` + `shade.cpp` make the same files on the processor out of the finished packs of the game. The wood is drawn as the sun sees it (parallel projection, 4 cm wide texels) from 128 places on its disc, every plant from grass upwards with its real leaves, posts, signs and land; a place is lit when nothing lies in front of it. All grids share these pictures.
+Against the bake of the film (`bake_places.py film`): the mean light on the ground is .0794 instead of .0791, cells of 1 m agree with a correlation of .99, the middle of the road with .998.
+A place has one sun for all weathers and one fine box around its whole road; its texels are .4 x 2 m in the volume and 8 x 40 cm on the ground. `F.late` says whether the sun of a frame is that of the evening; the direction no longer tells.
+
 ## Proof page
 
 `/test/sun.html?film=528` or `?s=1400&up=1.3&yaw=20`, with `view=clay | vis | shaft | where | film`, `strip=10` (pictures of a drive), `still=32` (restlessness of a camera that stands still), `bench=40` (milliseconds). All options: head of `test/sun.ts`. The page has no mirror pass, puddles are black there.

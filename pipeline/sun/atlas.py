@@ -1,6 +1,7 @@
 """Baked visibility of the sun (bake.py) to the files of the game. Plain Python with numpy and Pillow.
    BUILD_DIR=... python3 pipeline/sun/atlas.py [tag=final] [quality=70] [ground=70] [out=folder]      -> public/assets/sun/{volume.avif, ground.avif, sun.pack}
    tag=final,quick takes the first one that exists.
+   ... atlas.py place=birk      the shadows of another road (bake_places.py)                                             -> public/assets/places/birk/sun/
 
 All boxes of a kind lie in one texture, with copied borders between them so that filtering never mixes two boxes:
   volume.avif  tiles of a picture; red, green, blue of a tile = three layers. Values are square roots (dark places keep their precision), the game squares them while it builds the 3D texture.
@@ -40,6 +41,15 @@ def shelves(items, width, gap):
     return out, at
 
 
+def beside(items, gap):
+    """The first picture on the left, the others below each other on its right. -> as shelves()."""
+    w0 = items[0][1].shape[2] + 2 * gap; at, y = {items[0][0]: [gap, gap, *items[0][1].shape[:0:-1]]}, 0
+    for k, a in items[1:]: at[k] = [w0 + gap, y + gap, a.shape[2], a.shape[1]]; y += a.shape[1] + 2 * gap
+    out = np.zeros((items[0][1].shape[0], max(y, items[0][1].shape[1] + 2 * gap), w0 + max([a.shape[2] + 2 * gap for _, a in items[1:]], default=0)), items[0][1].dtype)
+    for k, a in items: X, Y, w, h = at[k]; out[:, Y - gap:Y + h + gap, X - gap:X + w + gap] = np.pad(a, ((0, 0), (gap, gap), (gap, gap)), mode="edge")
+    return out, at
+
+
 def resample(v, k, n):
     """Mean over about n texels along axis k: two boxes one after the other."""
     r = max(1, int(round(n / 2 * .7))); v = np.moveaxis(v, k, 0)
@@ -73,8 +83,8 @@ def avif(path, a, q):
 
 
 if __name__ == "__main__":
-    tag, q, qg, OUT = option("tag", "final"), option("quality", 70), option("ground", 70), option("out", os.path.join(HERE, "..", "..", "public", "assets", "sun")); os.makedirs(OUT, exist_ok=True); vol, gnd, hgt, suns = [], [], [], []
-    for s in SUNS:
+    place = option("place", ""); tag, q, qg, OUT = place or option("tag", "final"), option("quality", 70), option("ground", 70), option("out", os.path.join(HERE, "..", "..", "public", "assets", *(["places", place] if place else []), "sun")); os.makedirs(OUT, exist_ok=True); vol, gnd, hgt, suns = [], [], [], []
+    for s in [PLACE_SUNS[place]] if place else SUNS:
         f, n = Frame(s), s["name"]
         data = {k: baked(tag, n, k) for k in ("volume", "ground", "wide")}
         if not all(data.values()): print("no data for the sun", n, "- left out"); continue
@@ -83,7 +93,7 @@ if __name__ == "__main__":
             d = data[kind]; v = quiet(d["v"], d["n"], (0, 1, 1)); (u0, u1), (a0, a1) = d["box"]; e[part] = dict(box=[u0, a0, u1, a1]); vol.append((n + part, v)); hgt.append((n + part, d["z"][None])); print(n, part, v.shape, "mean", round(float(v.mean()), 4), "heights", d["z"].shape)
             if part == "wide": m = coarse(v); vol.append((n + "mean", m)); assert v.shape[1] % 2 == 0 and v.shape[2] % 4 == 0; e["mean"] = dict(box=[u0, a0, u1, a1])
         gnd.append((n, quiet(data["ground"]["v"], data["ground"]["n"], (0, 1, 2))))
-    order = {"fine": 0, "wide": 1, "mean": 2}; vol.sort(key=lambda t: order[t[0][-4:]]); V, at = shelves(vol, 1002, 1); G, ag = shelves(gnd, int(round((SUNS[0]["u"][1] - SUNS[0]["u"][0]) / GROUND[0])) + 64, 32); H, ah = shelves(hgt, 402, 1)
+    order = {"fine": 0, "wide": 1, "mean": 2}; vol.sort(key=lambda t: order[t[0][-4:]]); V, at = beside(vol, 1) if place else shelves(vol, 1002, 1); G, ag = beside(gnd, 0) if place else shelves(gnd, int(round((SUNS[0]["u"][1] - SUNS[0]["u"][0]) / GROUND[0])) + 64, 32); H, ah = beside(hgt, 1) if place else shelves(hgt, 402, 1); assert max(V.shape) <= 2048 and max(G.shape) <= 8192, (V.shape, G.shape)      # what every graphics card can hold
     for e in suns:
         for p in ("fine", "wide", "mean"): e[p]["vol"] = at[e["name"] + p]; e[p]["height"] = ah[e["name"] + ("fine" if p == "fine" else "wide")]
         e["fine"]["ground"] = ag[e["name"]]
