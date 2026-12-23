@@ -51,13 +51,13 @@ export class Windscreen {
   }
 
   /** New run: the glass is wet as if the car had stood or driven in this rain for a while. */
-  restart(rain: number, speed = 0) { this.rain.reset(); if (rain > .01) this.rain.warm(7, { rain, speed, ax: 0, ay: 0, az: 0 }); }
+  restart(rain: number, speed = 0, damp = 1) { this.rain.reset(); if (rain > .01) this.rain.warm(7, { rain, damp, speed, ax: 0, ay: 0, az: 0 }); }
   /** 0 … 1, see src/rain/wiper.ts: for the sound */
   get wiperPhase() { return this.rain.wiper.phase; }
 
   /** Once per picture, before anything is drawn. Seen from outside the glass is not visible, so its water rests. */
   private update(enc: GPUCommandEncoder, i: FrameInput) {
-    const trial = this.trial > 0 && this.trial-- % 2 === 1; this.bend(i.damage, i.cockpit); this.crack(i.damage, trial); this.burst(i.damage, trial); if (!i.cockpit) return; const s = i.state, q = this.step; q.dt = i.dt; q.rain = i.rain; q.speed = i.speed; q.ax = s?.ax ?? 0; q.ay = s?.ay ?? 0; q.az = s?.az ?? 0; q.splash = q.splashSide = 0; q.bare = this.out > .2;
+    const trial = this.trial > 0 && this.trial-- % 2 === 1; this.bend(i.damage, i.cockpit); this.crack(i.damage, trial); this.burst(i.damage, trial); if (!i.cockpit) return; const s = i.state, q = this.step; q.dt = i.dt; q.rain = i.rain; q.damp = i.damp ?? 1; q.speed = i.speed; q.ax = s?.ax ?? 0; q.ay = s?.ay ?? 0; q.az = s?.az ?? 0; q.splash = q.splashSide = 0; q.bare = this.out > .2;
     for (const e of i.events ?? []) if (e.type === 'splash' && e.strength > q.splash!) { q.splash = e.strength; q.splashSide = e.side; }
     const t = this.R.timer; this.rain.update(enc, q, 0, { sim: t.pass('rain sim') as GPUComputePassTimestampWrites | undefined, splat: t.pass('rain drops'), mips: t.pass('rain levels') as GPUComputePassTimestampWrites | undefined });
   }

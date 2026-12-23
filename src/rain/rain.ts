@@ -12,7 +12,7 @@ import sidesCode from './sides.wgsl?raw';
 import cracksCode from '../render/wgsl/cracks.wgsl?raw';
 
 /** What the water feels in one frame. Accelerations are those of the car: speeding up, to the right, upwards, m/s², without gravity. */
-export interface RainInput { dt: number; /** 0 … 1 */ rain: number; /** forward, m/s */ speed: number; ax: number; ay: number; az: number; /** strength 0 … 1 of a puddle hit in this frame, else 0 */ splash?: number; /** −1 left … +1 right */ splashSide?: number; /** the windscreen has fallen out: the wiper finishes its stroke and stays parked, nothing runs on the glass, only the other windows go on */ bare?: boolean }
+export interface RainInput { dt: number; /** 0 … 1 */ rain: number; /** water that finds the glass although no rain falls on it: what drips from the wood, spray of the car. 1 = as in the film, where the windows never get dry; 0 = dry glass stays dry */ damp?: number; /** forward, m/s */ speed: number; ax: number; ay: number; az: number; /** strength 0 … 1 of a puddle hit in this frame, else 0 */ splash?: number; /** −1 left … +1 right */ splashSide?: number; /** the windscreen has fallen out: the wiper finishes its stroke and stays parked, nothing runs on the glass, only the other windows go on */ bare?: boolean }
 /** Camera and light for the glass, all in car space. env: axes of the car in the space of the surroundings cube. */
 export interface GlassView { pos: ArrayLike<number>; right: ArrayLike<number>; up: ArrayLike<number>; forward: ArrayLike<number>; tanX: number; tanY: number; width: number; height: number; envX?: ArrayLike<number>; envY?: ArrayLike<number>; envZ?: ArrayLike<number>; sunDir?: ArrayLike<number>; /** irradiance of the sun at normal incidence */ sunColor?: ArrayLike<number>; /** finished matrix from car space to clip space (reversed depth, jitter); WiperView takes it instead of making its own from the camera */ clip?: ArrayLike<number>; /** distance of the near plane, m (reversed depth = near / distance); default: that of the cabin, .04 */ near?: number }
 export interface RainOptions { /** places for drops */ drops?: number; /** texels across the pane; 2688 = 0.53 mm */ width?: number }
@@ -105,7 +105,7 @@ export class Rain {
     this.rnd = new Random(seed * 7919); this.exposure = 0; this.time = 0; this.spray = 0; this.debt = 0; this.way = 0; this.wetness = 0; this.wiper.reset(); this.lastAngle = this.wiper.angle; this.turns = [-99, -99, -99, -99];
     this.streaks = []; for (let k = 0; k < 13; k++) this.streaks.push({ r: SURFACE.wiper.r0 + (SURFACE.wiper.r1 - SURFACE.wiper.r0) * (k + .5 + .8 * (this.rnd.next() - .5)) / 13, w: .26 + 1.1 * this.rnd.next() ** 2, s: .15 + 2.2 * this.rnd.next() ** 3, at: 0, next: 2 });
   }
-  private bare = false; private turns = [-99, -99, -99, -99]; private way = 0; private wetness = 0; private speed = 0;
+  private bare = false; private turns = [-99, -99, -99, -99]; private way = 0; private wetness = 0; private speed = 0; private damp = 1;
 
   /** Runs the weather for some seconds at once, so that the glass is wet from the first picture on. Whoever forgets it after reset() gets it with the first update(). */
   warm(seconds: number, p: Omit<RainInput, 'dt'>) { this.fresh = false; const n = Math.ceil(seconds * 25); for (let k = 0; k < n; k++) { const e = this.d.createCommandEncoder(); this.update(e, { ...p, dt: 1 / 25, splash: 0 }, 2, undefined, k === n - 1); this.d.queue.submit([e.finish()]); } }
@@ -114,11 +114,11 @@ export class Rain {
   /** Next frame. Call once per picture, before the glass is drawn. */
   update(enc: GPUCommandEncoder, p: RainInput, forced = 0, stamps?: { sim?: GPUComputePassTimestampWrites; splat?: GPURenderPassTimestampWrites; mips?: GPUComputePassTimestampWrites }, draw = true) {
     if (this.fresh && p.rain > .01) this.warm(9, { ...p, ax: 0, ay: 0, az: 0 });
-    const d = this.d, dt = Math.min(Math.max(p.dt, 0), .1), bare = this.bare = !!p.bare, n = dt > 0 && !bare ? forced || Math.min(Math.max(1, Math.ceil(dt * 110)), SLOTS) : 0, h = n ? dt / n : 0, f = new Float32Array(this.stepData), u = new Uint32Array(this.stepData), from = this.wiper.angle, counts: number[] = [];
-    this.wiper.mode = bare ? 'off' : this.wiper.choose(p.rain); if (bare) { this.wiper.step(dt, p.speed); this.time += dt; this.exposure += dt * Math.min(Math.max(p.rain / .65, .02), 1.6); } else if ((p.splash ?? 0) > .05) { this.spray = Math.min(1.6, this.spray + p.splash! * 1.3); this.spraySide = p.splashSide ?? 0; if (this.wiper.mode === 'off' || this.wiper.mode === 'interval') this.wiper.flick(); }
+    const d = this.d, dt = Math.min(Math.max(p.dt, 0), .1), bare = this.bare = !!p.bare, least = .02 * (this.damp = Math.min(Math.max(p.damp ?? 1, 0), 1)), n = dt > 0 && !bare ? forced || Math.min(Math.max(1, Math.ceil(dt * 110)), SLOTS) : 0, h = n ? dt / n : 0, f = new Float32Array(this.stepData), u = new Uint32Array(this.stepData), from = this.wiper.angle, counts: number[] = [];
+    this.wiper.mode = bare ? 'off' : this.wiper.choose(p.rain); if (bare) { this.wiper.step(dt, p.speed); this.time += dt; this.exposure += dt * Math.min(Math.max(p.rain / .65, least), 1.6); } else if ((p.splash ?? 0) > .05) { this.spray = Math.min(1.6, this.spray + p.splash! * 1.3); this.spraySide = p.splashSide ?? 0; if (this.wiper.mode === 'off' || this.wiper.mode === 'interval') this.wiper.flick(); }
     for (let k = 0; k < n; k++) {
       const o = k * STEP / 4, a0 = this.wiper.angle, was = this.wiper.direction; this.wiper.step(h, p.speed); const a1 = this.wiper.angle, now = this.wiper.direction, turn = was && now !== was ? was : 0; if (turn || (!was && now)) { this.turns.pop(); this.turns.unshift(this.time); }
-      this.time += h; const rate = Math.min(Math.max(p.rain / .65, .02), 1.6); this.exposure += h * rate;
+      this.time += h; const rate = Math.min(Math.max(p.rain / .65, least), 1.6); this.exposure += h * rate;
       f.set([h, this.time, p.speed, rate, -p.ay * 1e3, -p.ax * 1e3, (-9.81 - p.az) * 1e3, this.exposure, a0, a1, (a1 - a0) / h, turn], o); counts[k] = this.events(k, h, p, a0, a1); u[o + 12] = counts[k]; f[o + 13] = 0; u[o + 14] = this.rnd.int(); u[o + 15] = 0; this.spray *= Math.exp(-h / .11); if (this.spray < .01) this.spray = 0;
     }
     this.speed = p.speed; this.wetness += (p.rain - this.wetness) * (1 - Math.exp(-dt / 2.5)); this.way = (this.way + dt * Math.max(0, p.speed - 8) * 11 * Math.sqrt(Math.max(p.rain, 0))) % 1e5;
@@ -153,7 +153,7 @@ export class Rain {
   /** Camera and light of the pass that draws the glass. */
   view(v: GlassView) {
     const f = this.uData, x = v.envX ?? [1, 0, 0], y = v.envY ?? [0, 1, 0], z = v.envZ ?? [0, 0, 1], s = v.sunDir ?? [0, 1, 0], c = v.sunColor ?? [0, 0, 0];
-    f.set([v.right[0], v.right[1], v.right[2], v.tanX, v.up[0], v.up[1], v.up[2], v.tanY, v.forward[0], v.forward[1], v.forward[2], this.exposure, x[0], x[1], x[2], this.time, y[0], y[1], y[2], this.look.haze, z[0], z[1], z[2], this.look.sun, s[0], s[1], s[2], this.look.scratches, c[0], c[1], c[2], this.look.film, ...this.turns, v.width, v.height, this.behind?.tex.mipLevelCount ?? 1, this.water.width / SX, this.way, Math.min(.25 + .9 * this.wetness, 1), this.speed, v.near ?? .04, v.pos[0], v.pos[1], v.pos[2], 0]); this.d.queue.writeBuffer(this.U, 0, f);
+    f.set([v.right[0], v.right[1], v.right[2], v.tanX, v.up[0], v.up[1], v.up[2], v.tanY, v.forward[0], v.forward[1], v.forward[2], this.exposure, x[0], x[1], x[2], this.time, y[0], y[1], y[2], this.look.haze, z[0], z[1], z[2], this.look.sun, s[0], s[1], s[2], this.look.scratches, c[0], c[1], c[2], this.look.film, ...this.turns, v.width, v.height, this.behind?.tex.mipLevelCount ?? 1, this.water.width / SX, this.way, Math.min(.25 * this.damp + .9 * this.wetness, 1), this.speed, v.near ?? .04, v.pos[0], v.pos[1], v.pos[2], 0]); this.d.queue.writeBuffer(this.U, 0, f);
   }
   /** Strength of the effects on the pane. Scratches and smears of the blade are weaker than in the material of the film: its pictures show no rings against the sun, and neither should ours. */
   look = { haze: .016, scratches: .010, film: .6, sun: .10 };

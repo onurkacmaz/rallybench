@@ -88,7 +88,7 @@ export class Scene {
     const i = this.frame.build(g, st, time, dt, this.aspect, this.lod, calm); this.R.render(i, this.context.getCurrentTexture().createView()); return i;
   }
   /** A new run or a jump of the car: the glass is as wet as it has to be there, the air behind the car is clear. */
-  restart(g: Moment) { this.parts.get('rain')?.restart?.(g.weather.rain, g.car.speed); this.parts.get('fx')?.reset?.(); }
+  restart(g: Moment) { this.parts.get('rain')?.restart?.(g.weather.rain, g.car.speed, g.weather.damp); this.parts.get('fx')?.reset?.(); }
   get wiperPhase(): number | undefined { return this.parts.get('rain')?.wiperPhase; }
   /** Everything that was sent to the graphics card is done. */
   done() { return this.gpu.queue.onSubmittedWorkDone(); }

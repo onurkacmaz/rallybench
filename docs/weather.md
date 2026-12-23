@@ -8,8 +8,8 @@
 | Evening sun (`sunny`) | the second sun of the film on the whole stage, dry road | no water, 9 % more grip | 55.1 s |
 | Dry and grey (`grey`) | closed clouds, dry road | the same | 55.1 s |
 | Downpour (`storm`) | most rain, wind, dark sky | puddles half as deep again, 7 % less grip | 60.6 s |
-| Thick fog (`fog`) | twelve times the fog of the film, white under the crowns too | as in the film | 56.6 s |
-| Night (`night`) | a hundredth of the sky: the lamps light the road | as in the film | 56.6 s |
+| Thick fog (`fog`) | twelve times the fog of the film, white under the crowns too; no rain, wet road | as in the film | 56.6 s |
+| Night (`night`) | a hundredth of the sky: the lamps light the road; no rain, wet road | as in the film | 56.6 s |
 | Snow (`snow`) | snow on road, land and plants, flakes | half the grip, soft curve | 77.9 s |
 
 ## How it works
@@ -18,6 +18,7 @@
 * **Grip.** `physicsFor(car, weather)` mixes the numbers of the car (`CarParams`) with those of the ground: friction and slip curves, and `water`, a factor on the depth of the puddles. The film's weather gives back the car itself, so its records stay valid bit by bit.
 * **Best times.** Every car has a table of its own in every weather, because the number of the weather goes into the fingerprint of the physics, also where the grip is the same (fog, night). `sheetOf()` names the lists of this computer, `checkRun()` finds car and weather of a run by itself.
 * **Dry road.** `road.wgsl` lowers the level of the water by 26 mm times (1 − wet): no film, no puddles, no spray, light tarmac.
+* **Windows.** Water is on them where something falls: rain, or the odd flake that melts. `damp` is the little that the film always has on its windows, 0 = dry glass stays dry (`RainInput` in `src/rain/rain.ts`). Puddles still splash on the windscreen when the road is wet.
 * **Snow.** `snow_road()` and `snow_land()` in `road_common.wgsl` lay it over the finished material: loose beside the lines of the cars, rolled to a grey crust in them, gone where this car has just driven. `snow_on()` in `scatter_shade.wgsl` puts it on what looks upwards and sees the sky; plants below 28 cm are hidden. White ground throws light back (`ambient_fetch`, `soft_fetch`). `rain.wgsl` turns the drops into flakes, `emit.ts` lets the wheels raise a white cloud.
 * **Evening sun on the whole stage.** The light volume of the evening was baked for s > 1040. In front of that `ambient.ts` takes the closed volume, as dark as the evening sky is against the closed one.
 
