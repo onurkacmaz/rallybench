@@ -154,7 +154,7 @@ struct Fog { amount: f32, sky: vec3f, sun: vec3f }
 fn fog_between(eye: vec3f, p: vec3f) -> Fog {
   let w = evening(); let v = p - eye; let len = max(length(v), 1e-4); let dir = v / len; let l = min(len, 900.0); let a = p - dir * l;
   let e0 = exp(p.z * -.2); let e1 = exp(a.z * -.2); var depth = (.0006 + .0009 * (e0 + e1 + 4.0 * sqrt(e0 * e1)) / 6.0) * l; if (w > 0.0) { depth += ground_mist(p, dir, l) * (w * (1.0 - A.s.w)); }
-  let o = max(openness(p.xy) * .45 + openness((p.xy + a.xy) * .5) * .55, max(1e-4, .5 * clamp((F.fog - 4.0) * .08, 0.0, 1.0))); var f: Fog;                  // thick fog is white under the crowns too: light runs through it from all sides
+  let o = max(openness(p.xy) * .45 + openness((p.xy + a.xy) * .5) * .55, max(1e-4, .7 * clamp((F.fog - 5.0) * .15, 0.0, 1.0))); var f: Fog;                  // thick fog is white under the crowns too: light runs through it from all sides
   f.amount = 1.0 - exp(-depth * F.fog); f.sky = mix(vec3f(.62, .665, .70), vec3f(.2728, .2376, .2068), w) * ((o * sqrt(sqrt(o)) * .93 + .035) * F.sky);
   let c = max(dot(dir, F.sunDir), 0.0); let c2 = c * c; let c4 = c2 * c2; let c8 = c4 * c4; f.sun = (sun_tint() * haze() + vec3f(.45, .279, .135) * w) * (pow(o, .8) * (c8 * c8 * c8 * c2 * 2.6 + c4 * c * .55 + .06)); return f;
 }
