@@ -6,7 +6,7 @@ struct Frame {
   sunColor: vec3f, sky: f32,            // irradiance of the sun at normal incidence, brightness of the sky (1 = film)
   carPos: vec3f, time: f32,             // car origin in the world, seconds
   carX: vec3f, rain: f32,               // axes of the car space in the world, rain 0..1
-  carY: vec3f, wet: f32,
+  carY: vec3f, wet: f32,                // water on road and ground: 0 = dry, 1 = film, more = deeper puddles
   carZ: vec3f, fog: f32,                // fog density factor, 1 = film
   mirrorPlane: vec4f,                   // plane of the road for the mirrored picture: n, d  (dot(n, world) + d = 0)
   wind: vec3f, frame: u32,              // wind at the plants, m/s; frame counter
@@ -14,6 +14,7 @@ struct Frame {
   lamps: vec4f,                         // head lamps, lamp pod, brake lamps, tail lamps: 0..1, mean of both sides
   front: vec4f,                         // the same by side, a broken lamp is 0: head lamp left, pod left, pod right, head lamp right
   rear: vec4f,                          // tail lamp left, right, brake lamp left, right
+  snow: f32, flakes: f32, free0: f32, free1: f32,   // snow that lies, snow that falls, 0..1
 }
 
 struct View {

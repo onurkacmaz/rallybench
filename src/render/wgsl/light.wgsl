@@ -17,6 +17,7 @@ fn soft_fetch(sd: vec2f, height: f32) -> Soft {
   }
   s.e *= closed_gain() * F.sky;
   if (w > 0) { let q = soft_read(vec3f(evening_uv(sd), z)); s.e = mix(s.e, q.e * F.sky, w); s.g = mix(s.g, q.g, w); s.tint = mix(s.tint, q.tint, w); }
+  s.e *= 1 + .28 * F.snow; s.g *= vec4f(1, 1, 1 - .45 * F.snow, 1 - .3 * F.snow);                           // light from white ground, see ambient_fetch()
   return s;
 }
 /** Light from the direction n, without the tint. */

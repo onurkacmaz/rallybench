@@ -20,7 +20,7 @@ const seen = new WeakMap<Track, Map<CarParams, number>>();
 export function fingerprint(track: Track, car: CarParams = CAR): number {
   let of = seen.get(track); if (!of) seen.set(track, of = new Map()); let h = of.get(car); if (h !== undefined) return h; const c = new Car(track, car), d = new Driver(c), i = newInput(), m: DriverMode = { analogSteer: false, analogPedals: false, help: .5, gearbox: 'auto' }, bits = new Uint32Array(new Float64Array(6).buffer), end = new Float64Array(bits.buffer); h = 0x811c;
   for (const [s, off, v] of [[720, 0, 24], [300, .5, 26]]) { c.place(s, 0, off, v); d.reset(); for (let k = 0; k < 1440; k++) { const t = k / 480; i.steer = t < .6 ? 1 : t < 1.2 ? -1 : t < 2 ? .5 : 0; i.throttle = t < .4 || t > 1.5 ? 1 : 0; i.brake = t > .5 && t < .9 ? 1 : 0; i.handbrake = t > 1 && t < 1.3 ? 1 : 0; c.step(d.step(i, m)); } c.events.length = 0; end.set(c.pos); end.set(c.vel, 3); for (const x of bits) h = (Math.imul(h ^ (x & 0xffff), 0x9e35) ^ Math.imul(x >>> 16, 0x6b43) ^ (h >>> 7)) & 0xffff; }
-  of.set(car, h); return h;
+  h = (h ^ Math.imul(car.climate, 0x9e35)) & 0xffff; of.set(car, h); return h;                       // a weather that does not change the grip has a number of its own too
 }
 
 const STEER = 1, GAS = 2, BRAKE = 4, HAND = 8, UP = 16, DOWN = 32, BACK = 64, MODE = 128;

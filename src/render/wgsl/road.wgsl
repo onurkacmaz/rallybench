@@ -53,7 +53,7 @@ fn road_ground(i0: RoadIn) -> Ground {
   let r1 = n1.x; let g1 = n1.y; let b1 = n1.z; let a1 = n1.w; let r2 = n2.x; let g2 = n2.y; let b2 = n2.z; let a2 = n2.w; let film = wv.z; let ws = wv.xy * .16 - .08; let lod = mix(1, .42, smoothstep(9.0, 38.0, dist)); let po = in_pixel(over); let on = cov(over, .02, -.02, po);
 
   // --- where the tyres of the cars before us ran
-  let x = d - line; let lat = abs(abs(x) - .78); let e2 = foot.x * foot.x * .0833; let t1 = cov(lat, .128, .086, e2); let t2 = cov(abs(abs(x - (n3.x - .5) * .62) - .77), .17, .05, e2 + .384 * v3.x); let trk = max(t1, t2 * .55) * on; var tyre = vec4f(0); if (i.hand > 0) { tyre = tyre_tracks(vec2f(d, s0 + p.y)); } let ridge = cov(abs(lat - (.155 + (r2 - .5) * .04)), .05, 0, e2 + .0016 * v2.x) * on;
+  let x = d - line; let lat = abs(abs(x) - .78); let e2 = foot.x * foot.x * .0833; let t1 = cov(lat, .128, .086, e2); let t2 = cov(abs(abs(x - (n3.x - .5) * .62) - .77), .17, .05, e2 + .384 * v3.x); let trk = max(t1, t2 * .55) * on; var tyre = vec4f(0); if (i.hand > 0) { tyre = tyre_tracks(vec2f(d, s0 + p.y)); } let press = tyre.x; tyre *= vec4f(vec2f(min(F.wet, 1)), 1, min(F.wet, 1)); let ridge = cov(abs(lat - (.155 + (r2 - .5) * .04)), .05, 0, e2 + .0016 * v2.x) * on;
 
   // --- stones, finer in the repairs
   let pe = patchd + (b2 - .5) * .016; let pm = cov(pe, .0012, -.0012, .000256 * v2.z + in_pixel(patchd)); let k = select(1 / 1.5, 1 / 1.04, pm > .5); let R = vec2f(.93232729, .36161543);       // turned by .37 rad
@@ -85,8 +85,8 @@ fn road_ground(i0: RoadIn) -> Ground {
   var sl = mix(mix(g * gk, gv.slope, gm), lv.slope * .8, lm); col = mix(mix(col, gv.color, gm), lv.color, lm); let top = h + gm * gv.height * 9 + lm * 1.1; let vs = mix(mix(slost * gk * gk, .22 * gv.lost, gm), .07 * lv.lost, lm);
 
   // --- level of the water in mm: hollows, runnels along the edge and near the crown, pushed out of the tyre tracks onto their borders
-  let wc = max(water * 1000, water * 360); var w = wc + (r2 - .5) * 1.9 + (b2 - .5) * .8 + (film - .5) * 1.7 - 1.5 * trk + .9 * ridge;
-  let re = cov(abs(over + .33 + (n3.y - .5) * .34), .030 + n3.z * .055, .012, .1156 * v3.y + e2) * cov(r1 + (n3.x - .5) * .5, .42, .55, v1.x + .25 * v3.x); let rc = cov(abs(d - .04 + (n3.z - .5) * .85), .018 + n3.x * .035, .006, .7225 * v3.z + e2) * cov(g1 + (n3.y - .5) * .4, .50, .62, v1.y + .16 * v3.y); w = max(w, -9 + max(re, rc * .92) * (9.4 + (r2 - .5) * 1.6));
+  let wc = max(water * 1000, water * 360) + select(26 * (F.wet - 1), 5 * (F.wet - 1), F.wet > 1); var w = wc + (r2 - .5) * 1.9 + (b2 - .5) * .8 + (film - .5) * 1.7 - 1.5 * trk + .9 * ridge;
+  let re = cov(abs(over + .33 + (n3.y - .5) * .34), .030 + n3.z * .055, .012, .1156 * v3.y + e2) * cov(r1 + (n3.x - .5) * .5, .42, .55, v1.x + .25 * v3.x); let rc = cov(abs(d - .04 + (n3.z - .5) * .85), .018 + n3.x * .035, .006, .7225 * v3.z + e2) * cov(g1 + (n3.y - .5) * .4, .50, .62, v1.y + .16 * v3.y); w = max(w, -9 + max(re, rc * .92) * min(F.wet, 1) * (9.4 + (r2 - .5) * 1.6));
   w += tyre.w * 1.4 - tyre.x * clamp(.5 * (w + 5), 2.0, 14.0);                                      // the tyres push the water aside, it flows back within seconds
   let dep = w - top; let vd = vt + 3.61 * v2.x + .64 * v2.z + 2.89 * vw.x + in_pixel(wc); let wm = cov(dep, -.05, .09, vd) * on; let full = cov(dep, .75, 1, vd) * on;
 
@@ -118,7 +118,8 @@ fn road_ground(i0: RoadIn) -> Ground {
     sc = mix(mix(mix(sc, mcol, mo), gv.color, gm), lv.color, lm); sc = pow(saturate_color(sc, 1.12) * .74, vec3f(1.05)); sc = mix(sc, vec3f(.020, .0145, .010) * (.7 + .8 * b2), tyre.z * .85); let lk = keep(lg, vec4f(1.37), vec4f(-7.53), vec4f(-6.07)).x; let sls = m * .8 + mix(gv.slope * gm, lv.slope * .8, lm) * lod; let vm = .036 * (1 - lk) * near + mix(.22 * gv.lost * gm, .07 * lv.lost, lm);
     u.albedo = mix(u.albedo, sc, off); u.normal = normalize(mix(u.normal, seen(tilt(geo, sls, T, B), geo, i.rel / -dist, 1), off)); u.rough = mix(u.rough, mix(mix(.72, .50, cov(g1 + (r2 - .5) * .4, .4, .7, v1.y + .16 * v2.x)), .85, mo), off); o.lost = mix(o.lost, vm, off); u.f0 = mix(u.f0, .034 * 2 * mix(.22, .45, gm), off); u.coat *= 1 - off; o.sheet *= 1 - off; u.ao = mix(u.ao, 1 - .5 * min(vm, .5), off);
   }
-  o.s = u; o.glitter = sun_glitter(); return o;
+  o.s = u; o.glitter = sun_glitter();
+  if (F.snow > 0) { snow_road(&o, vec4f(r1, g1, r2, b2), vec2f(trk, press), over, geo, top); } return o;
 }
 /** The same for a single film of water: standing water replaces the thin film where it covers most of the pixel. */
 fn road_surface(i: RoadIn) -> Surface { let g = road_ground(i); var s = g.s; let k = s.coat * (1 - g.sheet) + g.sheet; let w = g.sheet / max(k, 1e-4); s.coatRough = sqrt(sqrt(mix(pow(s.coatRough, 4), pow(g.sheetRough, 4), w))); s.coatNormal = normalize(mix(s.coatNormal, g.sheetNormal, w)); s.coat = k; s.f0 *= 1 - g.sheet; return s; }

@@ -5,13 +5,15 @@
 import { centrePoint, type StagePoint, type Track } from '../world/track.ts';
 import type { Car, Controls } from './car.ts';
 import { newControls } from './car.ts';
-import { DT, G } from './params.ts';
+import { CAR, DT, G, type CarParams } from './params.ts';
 import { asin, atan, atan2, cos, exp, hypot, sin, tan } from './num.ts';
 
 const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
 
 export interface Pace { /** side, forward and braking acceleration that he dares to use, m/s² */ side: number; push: number; stop: number; top: number }
 export const PACE: Pace = { side: 6.1, push: 5.0, stop: 6.4, top: 33.6 };
+/** What he dares on other ground: less grip, less of everything. The film's own ground leaves the pace as it is. */
+export function paceFor(p: CarParams): Pace { if (!p.climate) return PACE; const k = Math.min(1.06, p.tarmac.mu / CAR.tarmac.mu * (p.water > 1 ? .94 : 1)); return { side: PACE.side * k, push: PACE.push * k, stop: PACE.stop * k, top: Math.min(PACE.top, PACE.top * (.45 + .55 * k)) }; }
 /** Into a bend that is tighter than this radius (m) he pulls the handbrake for a moment, from so many metres before it to so many behind its beginning, until the tail is out by `slide` (rad). */
 const HAND = { radius: 50, before: 5, after: 9, slide: .24, slow: 11 };
 /** How he holds the tail: rad of the front wheels per rad/s of turning too much, and per rad of slide beyond `free`; share of the rear brakes; how much throttle a slide takes away. */

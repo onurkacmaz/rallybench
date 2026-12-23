@@ -34,10 +34,16 @@ fn leaf_light(albedo: vec3f, n: vec3f, rel: vec3f, sd: vec2f, height: f32, vis: 
   return c + g;
 }
 
+/** Snow on plants: how much of a leaf, a branch or a stone it hides. up = how far it looks upwards, open = how much of the sky it sees through its own plant, small = 1 at the top of a small plant, which carries more of it. */
+const SNOW_LEAF = vec3f(.58, .62, .68);
+fn snow_on(up: f32, open: f32, small: f32) -> f32 { return F.snow * sat(smoothstep(.08, .62, up) * smoothstep(.12, .55, open) * .95 + small * .35 * open); }
+
 struct LeafOut { @builtin(position) pos: vec4f, @location(0) color: vec3f }
 @vertex fn leaf_vertex(v: VegIn) -> LeafOut {
   let p = place(v); var o: LeafOut; o.pos = V.viewProj * vec4f(p.rel, 1);
-  let T = variants[p.variant]; let low = select(0.0, 1.0, T.height < 1.3); let base = srgb_to_linear(v.color.rgb) * vary(p.id, T) * shot_tone(mix(.5, 1, low)); o.color = leaf_light(base, p.normal, p.rel, p.sd, p.height, v.light.x, v.light.y, v.color.a, low);
+  let T = variants[p.variant]; let low = select(0.0, 1.0, T.height < 1.3); var base = srgb_to_linear(v.color.rgb) * vary(p.id, T) * shot_tone(mix(.5, 1, low)); var trans = v.light.y; var rough = v.color.a;
+  if (F.snow > 0) { let a = snow_on(p.normal.z, v.light.x, low * sat(p.height / max(T.height * p.scale, .01))); base = mix(base, SNOW_LEAF, a); trans *= 1 - .8 * a; rough = mix(rough, .8, a); if (T.height < .28) { o.pos = vec4f(0, 0, -1, 1); } }
+  o.color = leaf_light(base, p.normal, p.rel, p.sd, p.height, v.light.x, trans, rough, low);
   return o;
 }
 @fragment fn leaf_fragment(i: LeafOut) -> @location(0) vec4f { return vec4f(i.color, 1); }
@@ -56,6 +62,7 @@ struct SolidOut { @builtin(position) pos: vec4f, @location(0) rel: vec3f, @locat
     c *= t * 2; ao = mix(.8, 1.12, m.a);
     let a = cross(dy, n); let b = cross(n, dx); let T = a * du.x + b * dv.x; let B = a * du.y + b * dv.y; let q = sign(dot(dx, a)) * inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); let k = m.rg * 2 - 1; n = normalize(n + (T * k.x + B * k.y) * q);   // the sign: y of the screen points down, and mirrored views turn it round again
   }
+  if (F.snow > 0) { let a = snow_on(i.normal.z + (ao - 1) * .8, i.vis.x, 0); c = mix(c, SNOW_LEAF, a); rough = mix(rough, .85, a); }
   let v = normalize(-i.rel); let NoV = max(dot(n, v), .05); let eb = env_brdf(rough, NoV);
   var o = c * soft_eval(i.e, i.g, n) * (i.vis.x * ao); var g = soft_eval(i.e, i.g, normalize(mix(reflect(-v, n), n, rough * rough))) * ((.028 * eb.x + eb.y) * .8 * i.vis.x * ao);
   if (F.sun > 0) { let l = F.sunDir; let NoL = dot(n, l); if (NoL > 0) { let h = normalize(l + v); let e = F.sunColor * (F.sun * sun_visible(i.rel, n, i.pos.xy) * NoL * ao); o += e * c / PI; g += e * (fresnel1(.03, sat(dot(v, h))) * ggx(sat(dot(n, h)), NoL, NoV, max(rough, .25))); } }
@@ -82,7 +89,7 @@ fn imp_pick(i: ImpOut) -> ImpHit {                                          // o
   let size = vec2f(textureDimensions(impBase)); let ddx = dpdx(i.uv) * i.rect.zw * vec2f(.25, .5) / size; let ddy = dpdy(i.uv) * i.rect.zw * vec2f(.25, .5) / size; let h = imp_pick(i); let uv = h.uv / size;
   let b = textureSampleGrad(impBase, linearClamp, uv, h.page, ddx, ddy); if (sat((b.a - 0.06) * 1.25) < select(.5, clamp(noise4(i.pos.xy, F.frame + 3).x, .04, .96), V.kind == 0)) { discard; }
   let m = textureSampleGrad(impNormal, linearClamp, uv, h.page, ddx, ddy); let q = textureSampleGrad(impLight, linearClamp, uv, h.page, ddx, ddy); let nv = normalize(m.rgb * 2 - 1); let right = vec3f(i.misc.yz, 0); let to = vec3f(right.y, -right.x, 0); let n = normalize(right * nv.x + vec3f(0, 0, 1) * nv.y + to * nv.z);
-  let c = b.rgb * i.tone;
+  let a = snow_on(n.z + .22, q.r + .1, 0); let c = mix(b.rgb * i.tone, SNOW_LEAF, a);
   var o = (c * (1 - q.g) * soft_eval(i.e, i.g, n) + c * LEAF_TINT * q.g * soft_eval(i.e, i.g, -n)) * q.r; let v = normalize(-i.rel); let NoV = max(dot(n, v), .08); let eb = env_brdf(q.b, NoV); let g = soft_eval(i.e, i.g, reflect(-v, n)) * ((.034 * eb.x + eb.y) * .8 * q.r);
   if (F.sun > 0) { let NoL = dot(n, F.sunDir); let e = F.sunColor * (F.sun * sun_visible(i.rel, n, i.pos.xy) * q.r * sun_gain(0) / PI); if (NoL > 0) { o += e * NoL * c * (1 - q.g); } else { o += e * -NoL * c * LEAF_TINT * q.g; } }
   return vec4f(o + g, 1);

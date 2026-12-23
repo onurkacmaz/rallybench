@@ -21,7 +21,8 @@ function dimmed(amb: Uint32Array, [z, y, x]: readonly number[], from: number, n:
 }
 /** Two volumes one behind the other along the stage. */
 function join(a: Uint32Array, b: Uint32Array, na: number, nb: number): Uint32Array { const n = na + nb, rows = a.length / na, out = new Uint32Array(rows * n); for (let r = 0; r < rows; r++) { out.set(a.subarray(r * na, (r + 1) * na), r * n); out.set(b.subarray(r * nb, (r + 1) * nb), r * n + na); } return out; }
-const BACK = 160;
+/** So many places of the closed volume (2 m each) stand in front of those of the evening: all of them, because a weather can have the evening sun from the start on. */
+const BACK = 520;
 
 export async function loadAmbient(gpu: Gpu, loader: Loader, textures: Textures): Promise<Ambient> {
   const d = gpu.device, [p, s, q, g] = await Promise.all([loader.pack('stage/light.pack'), loader.pack('sky/sky.pack'), loader.pack('sky/evening.pack'), loader.bytes('stage/ground_light.avif').then(b => textures.image(b, { kind: 'data', label: 'ground light' }))]);

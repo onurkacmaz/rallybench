@@ -75,7 +75,8 @@ fn ambient_fetch(sd: vec2f, height: f32) -> AmbientCube {
     }
   }
   if (w > 0.0) { e = six_sides(vec3f(evening_uv(sd), z)); }                                           // holds the light of the bright clouds and what trees and ground throw back of the sun
-  return cube_sum(c, closed_gain() * (1.0 - w) * F.sky, e, w * F.sky);
+  var o = cube_sum(c, closed_gain() * (1.0 - w) * F.sky, e, w * F.sky);
+  if (F.snow > 0.0) { let up = o.zp * (.42 * F.snow); o.zn += up; o.xp += up * .3; o.xn += up * .3; o.yp += up * .3; o.yn += up * .3; } return o;                   // white ground throws light back
 }
 
 /** Irradiance / pi for the unit normal n. q = weights n (n + 1) / 2 for the side that n looks at and n (n - 1) / 2 for the one behind it: exact on the axes and for a half open sky at every angle, but too dark

@@ -39,7 +39,7 @@ VARG, HOSHI, KOBOLD, KESTREL, NORDLYS and all other brands on the cars, the name
 
 *Pictures of the running game, nothing is retouched.*
 
-One stage, three cars, one weather. *Free drive* in the menu is the same road without clock, finish and penalties: both ways, and as far beside it as the trees let you. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name and to follow the author on X: a plain link, nothing is checked.
+One stage, three cars, seven weathers from evening sun to snow. *Free drive* in the menu is the same road without clock, finish and penalties: both ways, and as far beside it as the trees let you. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name and to follow the author on X: a plain link, nothing is checked.
 
 ## What you need
 

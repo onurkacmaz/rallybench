@@ -3,7 +3,7 @@ import type { CarState, HudState } from '../types';
 import { bodyMatrix, mat4 } from '../core/math';
 import { newCarState } from '../physics/state';
 import { CAR } from '../physics/params';
-import { newWeather } from '../game/stage';
+import { newWeather } from '../weather';
 import { runPoint, type ShotMeta, type Track } from '../world/track';
 import type { Moment } from './frame';
 

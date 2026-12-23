@@ -10,6 +10,7 @@
 import './typeface.css';
 import './ui.css';
 import { CARS, CAR_IDS, carOf, type CarId } from '../cars';
+import { sheetOf, WEATHER_IDS, weatherOf, WEATHERS, type WeatherId } from '../weather';
 import type { HudState, Phase, Settings } from '../types';
 import { isHandheld } from './device';
 import { h } from './dom';
@@ -26,7 +27,7 @@ import { saveSettings } from './settings';
 import { TimesPage, standing } from './times';
 import { List, SettingsRows, hint, type Nav } from './widgets';
 
-export interface UIEvents { start(): void; /** free drive: from the start, no clock */ free?(): void; /** free drive: the car becomes whole */ repair?(): void; restart(): void; resume(): void; menu(): void; replay(): void; settings(s: Settings): void; /** another car; false = it did not arrive */ car?(id: CarId): Promise<boolean>; fullscreen(): void }
+export interface UIEvents { start(): void; /** free drive: from the start, no clock */ free?(): void; /** free drive: the car becomes whole */ repair?(): void; restart(): void; resume(): void; menu(): void; replay(): void; settings(s: Settings): void; /** another car; false = it did not arrive */ car?(id: CarId): Promise<boolean>; /** another weather */ weather?(id: WeatherId): Promise<boolean>; fullscreen(): void }
 /** test: nobody plays. The entry form stays away, no time is kept. Missing = the browser decides: one without a window or steered by a program belongs to a test. */
 export interface UIOptions { test?: boolean; /** table of the world, only for tests of the interface */ table?: Table }
 /** pad = the button of a gamepad, not a key */
@@ -101,24 +102,28 @@ export class UI {
   private menuPage(s: HudState): Page {
     const list: List = new List([
       { label: 'Start stage', note: this.way, run: () => { if (this.test || this.driver.entered) this.on.start(); else this.open(this.entryPage(true)); } },
-      { label: 'Free drive', note: 'no clock', run: () => this.on.free?.() }, { label: 'Car', note: ' ', run: () => this.open(this.carPage()) }, { label: 'Best times', note: s.best ? clock(s.best, 2, true) : '', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
-      { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }]);
-    const page = this.side('menu', h('header', '', h('h1', '', 'Trollvei 84'), h('p', '', 'Special stage 7, wet tarmac'), h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made), open = page.open;
-    page.open = () => { list.note(2, carOf(this.s.car).name); list.note(4, this.driver.entered ? this.driver.name : ''); open(); }; return page;
+      { label: 'Free drive', note: 'no clock', run: () => this.on.free?.() }, { label: 'Car', note: ' ', run: () => this.open(this.carPage()) }, { label: 'Weather', note: ' ', run: () => this.open(this.weatherPage()) }, { label: 'Best times', note: s.best ? clock(s.best, 2, true) : '', run: () => this.open(this.timesPage()) }, { label: 'Driver', note: ' ', run: () => this.open(this.entryPage(!this.test && !this.driver.entered)) },
+      { label: 'Settings', run: () => this.open(this.settingsPage()) }, { label: 'Controls', run: () => this.open(this.plain('controls plate', controlsPage())) }, { label: 'Credits', run: () => this.open(this.plain('credits plate', creditsPage())) }, { label: 'Full screen', run: () => this.on.fullscreen() }], 480, 62);
+    const road = h('p', ''), page = this.side('menu', h('header', '', h('h1', '', 'Trollvei 84'), road, h('p', 'touch', 'Driving needs a keyboard or a gamepad.')), list, () => {}, [this.gpu ? slowGpuNote(this.gpu) : null], this.made), open = page.open;
+    page.open = () => { list.note(2, carOf(this.s.car).name); list.note(3, weatherOf(this.s.weather).name); list.note(5, this.driver.entered ? this.driver.name : ''); road.textContent = `Special stage 7, ${weatherOf(this.s.weather).road}`; open(); }; return page;
   }
-  /** Every car stands behind the page as soon as it is chosen. */
-  private carPage(): Page {
-    let busy = false; const list: List = new List(CAR_IDS.map(id => ({ label: CARS[id].name, note: ' ', run: () => void choose(id) })), 620), tell = (on: CarId | null = null) => CAR_IDS.forEach((id, i) => list.note(i, id === on ? 'Loading' : id === this.s.car && !on ? 'Chosen' : CARS[id].note));
-    const choose = async (id: CarId) => { if (busy || id === this.s.car) return; busy = true; tell(id); const ok = await (this.on.car?.(id) ?? Promise.resolve(true)); busy = false; if (ok) { this.s = { ...this.s, car: id }; if (!this.test) saveSettings(this.s); this.scores.use(-1); } tell(); if (!ok) list.note(CAR_IDS.indexOf(id), 'Did not arrive'); };
-    const page = this.side('car', h('header', '', h('h1', '', 'Car'), h('p', '', 'Every car has a table of best times of its own.')), list, () => { if (!busy) this.close(); }), open = page.open; page.el.querySelector('.hints')!.append(this.backHint()); page.open = () => { tell(); open(); list.select(Math.max(0, CAR_IDS.indexOf(this.s.car))); }; return page;
+  /** A page with one thing to choose; whatever is chosen stands behind the page at once. ask: false = it did not arrive. */
+  private pick<T extends string>(name: string, title: string, text: string, ids: readonly T[], of: Record<T, { name: string; note: string }>, key: 'car' | 'weather', ask: (id: T) => Promise<boolean> | undefined): Page {
+    const now = () => this.s[key] as string as T; let busy = false; const list: List = new List(ids.map(id => ({ label: of[id].name, note: ' ', run: () => void choose(id) })), 620), tell = (on: T | null = null) => ids.forEach((id, i) => list.note(i, id === on ? 'Loading' : id === now() && !on ? 'Chosen' : of[id].note));
+    const choose = async (id: T) => { if (busy || id === now()) return; busy = true; tell(id); const ok = await (ask(id) ?? Promise.resolve(true)); busy = false; if (ok) { this.s = { ...this.s, [key]: id }; if (!this.test) saveSettings(this.s); this.scores.use(-1); } tell(); if (!ok) list.note(ids.indexOf(id), 'Did not arrive'); };
+    const page = this.side(name, h('header', '', h('h1', '', title), h('p', '', text)), list, () => { if (!busy) this.close(); }), open = page.open; page.el.querySelector('.hints')!.append(this.backHint()); page.open = () => { tell(); open(); list.select(Math.max(0, ids.indexOf(now()))); }; return page;
   }
-  private timesPage(mark: Entry | null = null): Page { this.table(); return new TimesPage({ car: this.s.car, map: this.map, units: this.s.units, mark, driver: this.driver, scores: this.scores, back: this.backHint(), close: () => this.close() }); }
+  private carPage() { return this.pick('car', 'Car', 'Every car has a table of best times of its own.', CAR_IDS, CARS, 'car', id => this.on.car?.(id)); }
+  private weatherPage() { return this.pick('weather', 'Weather', 'It changes the grip. Every weather has its own best times.', WEATHER_IDS, WEATHERS, 'weather', id => this.on.weather?.(id)); }
+  /** Name of the list of times for this car and weather. */
+  private get sheet() { return sheetOf(this.s.car, this.s.weather); }
+  private timesPage(mark: Entry | null = null): Page { this.table(); return new TimesPage({ car: this.sheet, about: this.s.weather === 'film' ? '' : weatherOf(this.s.weather).name, map: this.map, units: this.s.units, mark, driver: this.driver, scores: this.scores, back: this.backHint(), close: () => this.close() }); }
   private table() { if (this.scores.board < 0 && this.board) this.scores.board = this.board(); }
   private get way() { const m = this.map; return m ? distance(m.finish - m.start, this.s.units) : ''; }
   /** first = in front of the first start, else somebody only changes the name */
   private entryPage(first: boolean): Page {
     if (first) this.guard = performance.now() + 500;                                                    // a second, impatient Enter must not open the page of the author
-    return new EntryForm(this.driver, first, [['Car', carOf(this.s.car).name], ['Stage', this.way || 'SS7'], ['Road', 'Wet tarmac']], { save: name => { this.driver = { ...this.driver, name, entered: true }; if (!this.test) saveDriver(this.driver); }, go: () => { if (first) this.on.start(); else this.close(); }, back: () => this.close() }, this.el.dataset.input !== 'touch', this.scores.any ? () => this.scores.remove(this.driver.id) : undefined);
+    return new EntryForm(this.driver, first, [['Car', carOf(this.s.car).name], ['Stage', this.way || 'SS7'], ['Road', weatherOf(this.s.weather).road.replace(/^./, c => c.toUpperCase())]], { save: name => { this.driver = { ...this.driver, name, entered: true }; if (!this.test) saveDriver(this.driver); }, go: () => { if (first) this.on.start(); else this.close(); }, back: () => this.close() }, this.el.dataset.input !== 'touch', this.scores.any ? () => this.scores.remove(this.driver.id) : undefined);
   }
   private pausePage(s: HudState): Page {
     const again = s.free ? [{ label: 'Repair car', run: () => this.on.repair?.() }, { label: 'Back to the start', run: () => this.on.free?.() }] : [{ label: 'Restart stage', run: () => this.on.restart() }];
@@ -130,7 +135,7 @@ export class UI {
   /** The time card of this run was open before: somebody comes back from the replay. */
   private known(s: HudState) { const r = s.result, e = this.entry; return !!r && !!e && r.time === e.time && r.topSpeed === e.topSpeed; }
   private finish(s: HudState) {
-    const r = s.result, again = this.known(s); this.due = 0; if (r && !again) { this.entry = { time: r.time, splits: [...r.splits], penalties: r.penalties, topSpeed: r.topSpeed, gearbox: this.s.gearbox, date: Date.now(), name: this.driver.name, help: this.s.steeringHelp }; if (r.driver !== 'computer') addEntry(this.entry, this.s.car); }   // runs of the computer and of tests do not count
+    const r = s.result, again = this.known(s); this.due = 0; if (r && !again) { this.entry = { time: r.time, splits: [...r.splits], penalties: r.penalties, topSpeed: r.topSpeed, gearbox: this.s.gearbox, date: Date.now(), name: this.driver.name, help: this.s.steeringHelp }; if (r.driver !== 'computer') addEntry(this.entry, this.sheet); }   // runs of the computer and of tests do not count
     const c = card(s, this.map, this.s.units, r?.driver === 'computer' ? 'Computer' : this.driver.name, !!this.world, carOf(this.s.car)); void this.world?.then(() => { const b = this.scores.table, t = r ? cut(r.time) : 0, best = this.scores.best(this.driver.name), tag = this.scores.tag(this.driver.id, this.driver.name); if (!b) return c.world(null); const known = best !== null && best < t, w = standing(b, known ? best : t, tag); c.world(w, known); });
     const say = (t: string) => { list.label(2, t); setTimeout(() => list.label(2, 'Copy result'), 1600); };
     const list: List = new List([{ label: 'Drive again', run: () => this.on.restart() }, { label: 'Watch replay', run: () => this.on.replay() }, { label: 'Copy result', run: () => { (navigator.clipboard?.writeText(c.text) ?? Promise.reject()).then(() => say('Copied'), () => say('Not allowed here')); } }, { label: 'Best times', run: () => this.open(this.timesPage(this.entry)) }, { label: 'Main menu', run: () => this.on.menu() }]);

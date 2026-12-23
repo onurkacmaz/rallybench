@@ -31,7 +31,7 @@ export class Emitter {
   dropJobs = 0; puffJobs = 0; drops = 0; puffs = 0; /** clock of the car */ now = 0; /** true: the clock has jumped, everything in the air is gone */ fresh = true;
   /** wheels at the moments of the last seconds; which of them are new (first, number); pieces of sheets to draw */
   readonly slots = new Float32Array(SLOTS * SLOT); fresh0 = 0; fresh1 = 0; readonly strips = new Uint32Array(STRIPS); stripCount = 0; private moment = 0;
-  private a = new Float64Array(SNAP); private b = new Float64Array(SNAP); private last = NaN; private sd = [0, 0, 0, 0].map(() => ({ s: NaN, d: 0 })); private ground = surfacePoint(); private n = { x: 0, y: 0, z: 1 }; private film = 1; private haze = 0; /** fine mist that all wheels make now, m2 per second */ veil = 0; /** how many drops of the full number there may be, 0 .. 1: each one stands for more water then */ room = 1; private way = [0, 0, 0, 0];
+  private a = new Float64Array(SNAP); private b = new Float64Array(SNAP); private last = NaN; private sd = [0, 0, 0, 0].map(() => ({ s: NaN, d: 0 })); private ground = surfacePoint(); private n = { x: 0, y: 0, z: 1 }; private film = 1; /** snow that lies: the wheels raise it as a white cloud */ private powder = 0; private haze = 0; /** fine mist that all wheels make now, m2 per second */ veil = 0; /** how many drops of the full number there may be, 0 .. 1: each one stands for more water then */ room = 1; private way = [0, 0, 0, 0];
 
   reset() { this.last = NaN; for (const q of this.sd) q.s = NaN; }
 
@@ -52,7 +52,7 @@ export class Emitter {
     this.dropJobs = this.puffJobs = this.drops = this.puffs = 0; this.fresh0 = this.fresh1 = this.moment; const c = i.state; if (!c) return; const t = this.now = c.t; this.fresh = false;
     if (!(t >= this.last && t - this.last < .4)) { this.fresh = true; for (const q of this.sd) q.s = NaN; this.look(i, this.a); this.last = t; this.dry(t); return; }
     if (t === this.last) return; this.look(i, this.b); const a = this.a, b = this.b, span = t - this.last; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 25) { this.fresh = true; a.set(b); this.last = t; this.dry(t); return; }
-    this.film = .55 + .45 * clamp(i.rain * 1.6); const k1 = Math.floor(t / TICK), k0 = Math.floor(this.last / TICK);
+    this.film = (.55 + .45 * clamp(i.rain * 1.6)) * Math.min(i.wet ?? 1, 1.3); this.powder = i.cover ?? 0; const k1 = Math.floor(t / TICK), k0 = Math.floor(this.last / TICK);
     for (let k = k0 + 1; k <= k1; k++) { const e = (k * TICK - this.last) / span, e0 = e - TICK / span; for (let w = 0; w < 4; w++) { if (k > k1 - 24) this.wheel(k, w, Math.max(e0, 0), e, a, b); if (!(k & 1)) this.slot((k / 2 % MOMENTS) * 4 + w, w, k * TICK, e, a, b); } if (!(k & 1)) this.moment = k / 2; if (k > k1 - 24) this.car(k, i, Math.max(e0, 0), e, a, b); this.veil += (this.haze - this.veil) * TICK / .22; this.haze = 0; }
     this.fresh1 = this.moment; for (let w = 0; w < 4; w++) this.slot(MOMENTS * 4 + w, w, t, 1, a, b); this.sheets(t); this.last = t; this.a = b; this.b = a;
   }
@@ -89,7 +89,7 @@ export class Emitter {
     if (deep > .12 && !rear) put(KIND.bow, .5 * q * deep * AMOUNT.bow, 12000 * Math.min(q, 1.2) * Math.min(deep, 1.2));
     if (deep > 0) put(KIND.skin, (rear ? .6 : 1) * q * deep * AMOUNT.skinMist, (rear ? 900 : 1600) * Math.min(q * 1.3, 1) * Math.min(deep, 1));
     if (deep > .12 && !rear) put(KIND.front, q * deep * AMOUNT.frontMist, 300 * Math.min(q * 1.3, 1) * Math.min(deep, 1));
-    const fine = 3.9 * q * (rear ? 1.25 : .75) * (1 + 2.2 * clamp(h / .025, 0, 1.3)) * wet; this.haze += fine * AMOUNT.veil; put(KIND.mist, fine * AMOUNT.mist, 1300 * Math.min(q * 1.3, 1) * (1 + .5 * Math.min(deep, 1)));
+    const fine = 3.9 * q * (rear ? 1.25 : .75) * ((1 + 2.2 * clamp(h / .025, 0, 1.3)) * wet + 1.7 * this.powder); this.haze += fine * AMOUNT.veil; put(KIND.mist, fine * AMOUNT.mist, 1300 * Math.min(q * 1.3, 1) * (1 + .5 * Math.min(deep, 1)));
     // a wheel that slides ploughs the water sideways, rubs steam out of the road and throws the tread back
     const across = clamp((slipQ - 1.2) / 9), rub = clamp((slide - 1.5) / 13, 0, 1.3); if (across > 0) put(KIND.plough, 1.5 * across * wet * AMOUNT.plough, 5200 * across * wet, { water: Math.min(slipQ, 16) });
     if (rub > 0 && soft < .8) { const sx = g(3) * v - g(13) * U, sy = g(4) * v - g(14) * U, l = Math.hypot(sx, sy) || 1; put(KIND.steam, 2.6 * rub * (1 - soft) * AMOUNT.steam, 420 * Math.min(rub, 1), { fx: sx / l, fy: sy / l, spin: .30 * Math.min(l, 18), hx: g(3), hy: g(4), v: v * .38 }); }

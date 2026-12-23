@@ -2,7 +2,8 @@
 import type { RunResult } from '../types.ts';
 import { DEFAULT_SETTINGS } from '../types.ts';
 import type { Track } from '../world/track.ts';
-import { CAR_IDS, CARS, type CarSpec } from '../cars.ts';
+import { CAR_IDS, CARS } from '../cars.ts';
+import { physicsFor, WEATHER_IDS, WEATHERS } from '../weather.ts';
 import { DT } from '../physics/params.ts';
 import { Game } from './game.ts';
 import { fingerprint, read, type Recorded } from './record.ts';
@@ -14,6 +15,6 @@ const COUNTDOWNS = [5, 3].map(s => Math.round(s / DT));
 
 /** `text` = RunResult.record. The time in the answer is the one that counts, whatever the sender says. */
 export function checkRun(track: Track, text: string): Checked {
-  const r: Recorded | null = read(text); if (!r) return { ok: false, why: 'unreadable' }; const car: CarSpec | undefined = CAR_IDS.map(id => CARS[id]).find(c => fingerprint(track, c.physics) === r.physics); if (!car) return { ok: false, why: 'other physics' }; if (!COUNTDOWNS.includes(r.countdown)) return { ok: false, why: 'countdown' };
-  const g = new Game(track, null, { ...DEFAULT_SETTINGS, steeringHelp: r.mode.help, gearbox: r.mode.gearbox }, car); g.counts = false; g.again(r); const q = g.hud.result; return g.phase === 'finish' && q ? { ok: true, result: { ...q, driver: 'player', record: text }, game: g } : { ok: false, why: 'no finish' };
+  const r: Recorded | null = read(text); if (!r) return { ok: false, why: 'unreadable' }; const own = CAR_IDS.flatMap(c => WEATHER_IDS.map(w => ({ car: CARS[c], weather: WEATHERS[w] }))).find(q => fingerprint(track, physicsFor(q.car.physics, q.weather)) === r.physics); if (!own) return { ok: false, why: 'other physics' }; if (!COUNTDOWNS.includes(r.countdown)) return { ok: false, why: 'countdown' };
+  const g = new Game(track, null, { ...DEFAULT_SETTINGS, steeringHelp: r.mode.help, gearbox: r.mode.gearbox }, own.car, undefined, own.weather); g.counts = false; g.again(r); const q = g.hud.result; return g.phase === 'finish' && q ? { ok: true, result: { ...q, driver: 'player', record: text }, game: g } : { ok: false, why: 'no finish' };
 }

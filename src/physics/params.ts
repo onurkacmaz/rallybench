@@ -53,6 +53,8 @@ export const CAR = {
 
   /** grip of the rear tyres against the front ones */
   rearGrip: .94,
+  /** standing water against that of the stage, and the number of the weather (src/weather.ts) */
+  water: 1, climate: 0,
 
   // ---- engine: five cylinders, 2.1 litres, turbo
   idle: 1050, limiter: 8180, engineInertia: .17,

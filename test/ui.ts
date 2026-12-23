@@ -28,7 +28,7 @@ const table: Table = (() => {
   const hist = new Map<number, number>(); for (const l of top) hist.set(Math.floor(l.time / 100), (hist.get(Math.floor(l.time / 100)) ?? 0) + 1); for (let b = 565; b < 1200; b++) { const x = (b - 565) / 110; hist.set(b, (hist.get(b) ?? 0) + Math.round(74 * x * Math.exp(1 - x) * .55)); }
   const full = { board: 84, n: [...hist.values()].reduce((a, b) => a + b, 0), top, hist: [...hist].sort((a, b) => a[0] - b[0]) as [number, number][] }, w = q.get('world'), get = async () => w === 'off' ? null : w === 'empty' ? { board: 84, n: 0, top: [], hist: [] } : full; return { get, post: get, remove: async () => w !== 'off' };
 })();
-const ui = new UI(document.body, settings, { start: () => { log.push('start'); go('countdown'); }, free: () => { log.push('free'); hud.free = true; go('drive'); }, repair: () => { log.push('repair'); go('drive'); }, restart: () => { log.push('restart'); go('countdown'); }, resume: () => { log.push('resume'); go('drive'); }, menu: () => { log.push('menu'); hud.free = false; hud.tell = null; go('menu'); }, replay: () => { log.push('replay'); go('replay'); }, settings: s => { log.push('settings ' + JSON.stringify(s)); }, car: async id => { log.push('car ' + id); return true; }, fullscreen: () => { log.push('fullscreen'); } }, { test: false, table }); ui.board = () => 84;
+const ui = new UI(document.body, settings, { start: () => { log.push('start'); go('countdown'); }, free: () => { log.push('free'); hud.free = true; go('drive'); }, repair: () => { log.push('repair'); go('drive'); }, restart: () => { log.push('restart'); go('countdown'); }, resume: () => { log.push('resume'); go('drive'); }, menu: () => { log.push('menu'); hud.free = false; hud.tell = null; go('menu'); }, replay: () => { log.push('replay'); go('replay'); }, settings: s => { log.push('settings ' + JSON.stringify(s)); }, car: async id => { log.push('car ' + id); return true; }, weather: async id => { log.push('weather ' + id); return true; }, fullscreen: () => { log.push('fullscreen'); } }, { test: false, table }); ui.board = () => 84;
 Object.assign(win, { ui, hud, car, go }); if (q.has('touch')) ui.el.dataset.input = 'touch';
 
 const track = await loadPack('/assets/stage/track.pack'), [x, y, z] = await Promise.all(['x', 'y', 'z'].map(k => track.get(k))) as Float32Array[];
@@ -46,7 +46,7 @@ else if (screen_ === 'dash') {
   else if (['free', 'stuck', 'edge', 'freepause'].includes(screen_)) { drive(20, .53, 0); hud.free = true; hud.time = screen_ === 'free' ? 4 : 40; hud.tell = screen_ === 'stuck' || screen_ === 'edge' ? screen_ : null; if (screen_ === 'freepause') hud.phase = 'pause'; }
   else if (['hud', 'split', 'penalty', 'wrong', 'off', 'pause'].includes(screen_)) { drive(33.42, .53, 2); if (screen_ === 'split') { drive(31.2, .5, 1); ui.update(hud); hud.splits = splits.slice(0, 2); } if (screen_ === 'penalty') hud.penalties = 5; if (screen_ === 'wrong') hud.wrongWay = true; if (screen_ === 'off') { hud.offRoad = true; ui.update(hud); hud.time += 3; } if (screen_ === 'pause') hud.phase = 'pause'; }
 }
-const open: Record<string, number> = { entry: 0, car: 2, best: 3, driver: 4, settings: 5, controls: 6, credits: 7 };
+const open: Record<string, number> = { entry: 0, car: 2, weather: 3, best: 4, driver: 5, settings: 6, controls: 7, credits: 8 };
 let t0 = performance.now(), n = 0;
 const frame = () => {
   const now = performance.now(), dt = (now - t0) / 1000; t0 = now;

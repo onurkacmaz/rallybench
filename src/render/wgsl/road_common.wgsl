@@ -106,6 +106,20 @@ fn sun_part(eye: vec2f, sun: vec3f, h: vec2f, m: vec2f, a2: f32, s2: f32) -> f32
 /** Shadowing of GGX over 4 NoL NoV, times NoL; 0 behind the surface. */
 fn smith(NoV: f32, NoL: f32, a2: f32) -> f32 { if (NoL <= 0) { return 0; } return .5 * NoL / (NoL * sqrt(NoV * NoV * (1 - a2) + a2) + NoV * sqrt(NoL * NoL * (1 - a2) + a2)); }
 
+/** Colour of snow, linear: fresh, and rolled down by tyres. */
+const SNOW = vec3f(.66, .70, .76); const SNOW_ROLLED = vec3f(.34, .365, .40);
+/** Snow on the road: loose and white between the lines of the cars and along the edge, rolled to a grey, smooth crust in them, where the tops of the stones look out. n = noises 0..1 (7 m along the road, the same with other values, 1 m twice), line = where the cars before us ran, where this one has just been; over = metres beyond the edge of the tarmac; top = height of the surface, mm. */
+fn snow_road(o: ptr<function, Ground>, n: vec4f, line: vec2f, over: f32, geo: vec3f, top: f32) {
+  let run = sat(line.x * .85 + line.y * .9); let deep = 11 + (n.x - .5) * 9 + (n.y - .5) * 6 + (n.z - .5) * 5 + smoothstep(-.5, .25, over) * 26 - run * (12.5 + (n.w - .5) * 7); let a = F.snow * smoothstep(-2.2, 2.6, deep - clamp(top, -4, 1.5));
+  let loose = smoothstep(3.0, 13.0, deep); let bump = normalize(geo + vec3f(n.z - .5, n.w - .5, 0) * mix(.05, .22, loose)); let c = mix(SNOW_ROLLED * (.82 + .36 * n.w), SNOW * (.92 + .16 * n.z), loose);
+  (*o).s.albedo = mix((*o).s.albedo, c, a); (*o).s.normal = normalize(mix((*o).s.normal, bump, a)); (*o).s.rough = mix((*o).s.rough, mix(.42, .85, loose), a); (*o).s.f0 = mix((*o).s.f0, .02, a); (*o).s.coat *= 1 - a * mix(.75, 1, loose); (*o).sheet *= 1 - a; (*o).lost *= 1 - a; (*o).coatLost *= 1 - a; (*o).s.ao = mix((*o).s.ao, 1, a);
+}
+/** Snow on the land: a closed blanket, thinner on steep banks and with litter looking through under the crowns. n = two noises, 10 m and 75 m. */
+fn snow_land(o: ptr<function, Ground>, n: vec2f, geo: vec3f) {
+  let a = F.snow * smoothstep(.42, .74, geo.z + (n.x - .5) * .34) * mix(.80, 1, smoothstep(.25, .6, n.y + (n.x - .5) * .5)); let bump = normalize((*o).s.normal * .25 + geo);
+  (*o).s.albedo = mix((*o).s.albedo, SNOW * (.94 + .12 * n.x), a); (*o).s.normal = normalize(mix((*o).s.normal, bump, a)); (*o).s.rough = mix((*o).s.rough, .85, a); (*o).s.f0 = mix((*o).s.f0, .02, a); (*o).s.coat *= 1 - a; (*o).lost *= 1 - a; (*o).coatLost *= 1 - a; (*o).s.ao = mix((*o).s.ao, 1, a);
+}
+
 /** Light on the ground. sd = place on the stage. The baked light on the ground gives the amount, the ambient cube how it changes when the bump turns the surface. */
 fn shade_ground(g: Ground, rel: vec3f, sd: vec2f, pix: vec2f, lod: f32) -> vec3f {
   let s = g.s; let v = normalize(-rel); let cube = ambient_fetch(sd, .05); let base = ground_light(sd, lod) * beside_sky(rel); let gain = base / max(ambient_eval(cube, s.geo), vec3f(1e-5));
