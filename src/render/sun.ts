@@ -5,6 +5,7 @@
  *
  * Nothing in the renderer changes before the data are there and all pipelines work. When something fails, load() throws, the sun has no shadows and the haze is that of the film.
  */
+import { here } from '../places';
 import type { Loader } from '../core/loader';
 import { shader, target } from '../core/gpu';
 import { mat4, type Mat4 } from '../core/math';
@@ -83,7 +84,7 @@ export class Sun {
   /** Uniforms: which of the baked suns shines, where the car throws its shadow. */
   prepare(i: FrameInput) {
     const c = i.camera, k = i.car, clear = Math.hypot(c[12] - k[12], c[13] - k[13], c[14] - k[14]) < 2.6 ? this.seat : 0; if (clear !== this.clear && this.R.ambient) { this.clear = clear; this.R.gpu.queue.writeBuffer(this.R.ambient.params, 12, new Float32Array([clear])); }
-    const f = this.f, m = this.meta, D = i.sunDir, l = Math.hypot(D[0], D[1], D[2]) || 1; let best = -1, near = Math.cos(6 * RAD); m?.suns.forEach((s, k) => { const c = (s.dir[0] * D[0] + s.dir[1] * D[1] + s.dir[2] * D[2]) / l; if (c > near) { near = c; best = k; } }); this.active = best; f[2] = 0;
+    const f = this.f, m = this.meta, D = i.sunDir, l = Math.hypot(D[0], D[1], D[2]) || 1; let best = -1, near = Math.cos(6 * RAD); if (!here().folder) m?.suns.forEach((s, k) => { const c = (s.dir[0] * D[0] + s.dir[1] * D[1] + s.dir[2] * D[2]) / l; if (c > near) { near = c; best = k; } }); this.active = best; f[2] = 0; if (here().folder) { const w = Math.hypot(D[0], D[1]) || 1; f.set([D[1] / w, -D[0] / w, 0, 0, D[0] / w, D[1] / w, 0, 0]); f[36] = here().bare ? 0 : 1; }
     if (m && best >= 0) {
       const s = m.suns[best], [W, H] = m.volume.size, [hw, hh] = m.height, [gw, gh] = m.ground.size, part = (r: Four, w: number, h: number) => [r[0] / w, r[1] / h, r[2] / w, r[3] / h], box = (b: Box) => [b.box[0], b.box[1], 1 / (b.box[2] - b.box[0]), 1 / (b.box[3] - b.box[1]), ...part(b.vol, W, H), ...part(b.height, hw, hh)], B = s.fine.box, soft = 8;
       f.set([s.right[0], s.right[1], 1, 1 / m.step, s.ahead[0], s.ahead[1], 1 / m.layers, m.look, ...box(s.fine), ...box(s.wide), ...part(s.mean.vol, W, H), ...part(s.fine.ground!, gw, gh), (B[2] - B[0]) / soft, (B[3] - B[1]) / soft, .5 / s.wide.vol[2], .5 / s.wide.vol[3]]);

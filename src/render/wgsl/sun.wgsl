@@ -35,9 +35,15 @@ fn sun_land(q: vec2f, hgt: vec4f) -> f32 { return textureSampleLevel(sunHeight, 
 fn sun_fine(ua: vec2f) -> vec2f { return (ua - S.fine.box.xy) * S.fine.box.zw; }
 fn sun_inside(q: vec2f) -> f32 { let e = min(q, 1 - q) * S.edge.xy; return sat(min(e.x, e.y) - .15); }
 fn sun_wide(ua: vec2f) -> vec2f { return clamp((ua - S.wide.box.xy) * S.wide.box.zw, S.edge.zw, 1 - S.edge.zw); }
+/** A wood for which nobody has baked the sun (src/places.ts): long streaks of light and shade along the ground, as trunks and crowns throw them, more light where the sky is open. S.grd.x = 1: there is a wood. */
+fn sun_through(world: vec3f) -> f32 {
+  if (S.right.z > 0 || S.grd.x <= 0) { return 1; } let p = world_fold(world); let o = smoothstep(.12, .95, openness(p.xy)); if (o >= 1) { return 1; }
+  let ua = sun_ua(p) + vec2f(0, max(p.z, -9) * 8.2); let q = vec2f(ua.x * .62, ua.y * .045) + 512; let i = floor(q); let f = fract(q); let u = f * f * (3 - 2 * f); let k = vec2u(i); let h = vec4f(hash1(k.x + k.y * 1973u), hash1(k.x + 1u + k.y * 1973u), hash1(k.x + (k.y + 1u) * 1973u), hash1(k.x + 1u + (k.y + 1u) * 1973u)); let v = mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
+  return smoothstep(-.16, .16, v - .92 + .92 * o) * mix(.8, 1.0, o);
+}
 /** Share of the disc that the trees leave free at a place in the world. */
 fn sun_baked(p: vec3f) -> f32 {
-  if (S.right.z <= 0) { return 1; }
+  if (S.right.z <= 0) { return sun_through(p); }
   let ua = sun_ua(world_fold(p)); let q = sun_fine(ua); let t = sun_inside(q); var v = 0.0;
   if (t > 0) { v = sun_read(q, S.fine.vol, p.z - sun_land(q, S.fine.hgt)) * t; }
   if (t < 1) { let w = sun_wide(ua); v += sun_read(w, S.wide.vol, p.z - sun_land(w, S.wide.hgt)) * (1 - t); }
@@ -86,7 +92,7 @@ fn sun_visible_ground(rel: vec3f, n: vec3f, pix: vec2f) -> f32 {
       let l = max(length(rel), .1); let dir = rel / l; let dz = select(-1.0, 1.0, dir.z >= 0) * max(abs(dir.z), .015); let ex = V.right * (2 * V.tanX * V.size.z * l); let ey = V.up * (2 * V.tanY * V.size.w * l); let k = S.fine.box.zw * S.grd.zw;
       v += textureSampleGrad(sunGround, linearRepeat, S.grd.xy + q * S.grd.zw, sun_ua(ex - dir * (ex.z / dz)) * k, sun_ua(ey - dir * (ey.z / dz)) * k).r * t;
     }
-  }
+  } else { v = sun_through(p); }
   if (v <= 0) { return 0; } return v * sun_car(p + n * .01, pix);
 }
 

@@ -6,7 +6,8 @@ import { parsePack } from '../src/core/pack.ts';
 import { Track } from '../src/world/track.ts';
 
 const dir = path.join(import.meta.dirname, '../public/assets/stage/');
-export const loadTrack = async (): Promise<Track> => Track.from(parsePack(new Uint8Array(fs.readFileSync(dir + 'track.pack'))), parsePack(new Uint8Array(fs.readFileSync(dir + 'run.pack'))));
+/** place = one of src/places.ts, none = the road of the film */
+export const loadTrack = async (place = ''): Promise<Track> => Track.from(parsePack(new Uint8Array(fs.readFileSync(place ? dir.replace(/stage[\\/]?$/, '') + `places/${place}/track.pack` : dir + 'track.pack'))), parsePack(new Uint8Array(fs.readFileSync(dir + 'run.pack'))));
 export const deg = (x: number) => x * 180 / Math.PI;
 /** number with n decimals in w characters */
 export const f = (x: number, n = 2, w = 7) => x.toFixed(n).padStart(w);

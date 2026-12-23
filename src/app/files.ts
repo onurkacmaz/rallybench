@@ -4,6 +4,7 @@
  *
  * Without a list (development) this is the plain Loader: a file is fetched when somebody asks for it.
  */
+import { fileOf, needed } from '../places';
 import { Loader } from '../core/loader';
 
 interface Item { path: string; bytes: number; hash: string; /** cut into so many pieces: path.0, path.1 … */ parts?: number }
@@ -14,7 +15,7 @@ const STORE = 'trollvei-84', LANES = 8;
 const OWN = /^(grade|rain|ui)\//;
 /** The outside of the cars that are not in the film. */
 const OTHER = /^cars\//;
-const ORDER = [/^stage\/(track|run)\./, /^sky\//, /^stage\/(light|ground_light)/, /^cars?\//, /^veg\/|^stage\/(scatter|litter)/, /^stage\//, /./], rank = (p: string) => ORDER.findIndex(r => r.test(p));
+const ORDER = [/^stage\/(track|run)\./, /^sky\//, /^stage\/(light|ground_light)/, /^cars?\//, /^places\//, /^veg\/|^stage\/(scatter|litter)/, /^stage\//, /./], rank = (p: string) => ORDER.findIndex(r => r.test(p));
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 export class Files extends Loader {
@@ -28,7 +29,7 @@ export class Files extends Loader {
 
   override async init() {
     let list: List; try { const r = await fetch(this.base + 'manifest.json', { cache: 'no-cache' }); if (!r.ok) return; list = await r.json() as List; } catch { return; }
-    this.part = list.part; this.items = list.files.filter(q => !OWN.test(q.path)); const now = this.items.filter(q => !OTHER.test(q.path) || (!!this.car && q.path.startsWith(this.car + '/'))); for (const q of this.items) this.byPath.set(q.path, q); for (const q of now) { this.all += q.bytes; this.counted.add(q); } await this.open();
+    this.part = list.part; this.items = list.files.filter(q => !OWN.test(q.path)); const now = this.items.filter(q => needed(q.path) && (!OTHER.test(q.path) || (!!this.car && q.path.startsWith(this.car + '/')))); for (const q of this.items) this.byPath.set(q.path, q); for (const q of now) { this.all += q.bytes; this.counted.add(q); } await this.open();
     this.queue = [...now].sort((a, b) => rank(a.path) - rank(b.path)); for (const q of this.queue) { const p = new Promise<void>(ok => this.go.set(q.path, ok)).then(() => this.load(q)); p.catch(() => { /* whoever asks for the file hears of it */ }); this.here.set(q.path, p); } for (let i = 0; i < LANES; i++) this.next();
   }
   override get total() { return this.all; }
@@ -39,6 +40,7 @@ export class Files extends Loader {
   get online() { return this.wire; }
 
   override bytes(path: string): Promise<Uint8Array> {
+    path = fileOf(path);
     // not in the list: it does not exist. Asking would be wrong, some web hosts answer with the start page
     const q = this.byPath.get(path); if (!q) return this.all && !OWN.test(path) ? Promise.reject(new Error(`404 ${this.base}${path}`)) : super.bytes(path); this.asked.add(path); let p = this.here.get(path);
     // whoever has the bytes keeps them, not this list; a second question reads the file from the store again

@@ -13,6 +13,7 @@ node test/cars.test.ts               # every car reaches the finish, its runs ca
 node test/track.test.ts              # the road against the numbers of the film
 node test/free.test.ts               # the free drive, and that the stage knows nothing of it
 node test/weather.test.ts            # every weather: grip, numbers, a drive
+node test/places.test.ts             # the other roads
 node test/scores.test.ts             # the board of times: names, rules, server
 node tools/shot.mjs "/?film=150" shots/a.png        # a picture from an installed Chrome without a window
 node tools/drive.mjs                 # a robot plays from the menu to the finish and tries to break things

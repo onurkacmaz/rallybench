@@ -5,6 +5,7 @@ import type { Loader } from '../core/loader';
 import { Textures } from '../core/textures';
 import { cross, dot, halton, mat4, norm, type Mat4, type Vec3 } from '../core/math';
 import { burning, type Burning } from '../damage/parts';
+import { PLANES } from '../world/ends';
 import { DEPTH, FRAME_BYTES, HDR, VIEW_BYTES, depthState, entry, layoutOf, MOVE } from './layouts';
 import { ViewData } from './view';
 import { Scatter, type ViewOptions } from './scatter';
@@ -78,7 +79,7 @@ export class Renderer {
     this.input = i; if (i.cut) this.reset = true;
     const f = this.frameData, q = this.gpu.queue, n = this.frame++, j = n % 16 + 1, jx = halton(j, 2) - .5, jy = halton(j, 3) - .5, c = i.car, lit = burning(i.damage, this.lit), head = i.lamps?.head ?? 0, aux = i.lamps?.aux ?? 0, tail = i.lamps?.tail ?? 0, stop = (i.state?.brake ?? 0) > .04 ? 1 : 0;
     f.set([...i.sunDir, i.sun, ...i.sunColor, i.sky, c[12], c[13], c[14], i.time, c[0], c[1], c[2], i.rain, c[4], c[5], c[6], i.wet ?? 1, c[8], c[9], c[10], i.fog, ...i.road, ...i.wind, 0, i.sd[0], i.sd[1], i.speed, i.dt, head * (lit[0] + lit[3]) / 2, aux * (lit[1] + lit[2]) / 2, stop * (lit[4] + lit[5]) / 2, tail * (lit[4] + lit[5]) / 2,
-      head * lit[0], aux * lit[1], aux * lit[2], head * lit[3], tail * lit[4], tail * lit[5], stop * lit[4], stop * lit[5], i.cover ?? 0, i.flakes ?? 0]); this.frameU32[31] = n; q.writeBuffer(this.frameBuf, 0, f);
+      head * lit[0], aux * lit[1], aux * lit[2], head * lit[3], tail * lit[4], tail * lit[5], stop * lit[4], stop * lit[5], i.cover ?? 0, i.flakes ?? 0, 0, 0, PLANES[2].x, PLANES[2].y, PLANES[2].tx, PLANES[2].ty]); this.frameU32[31] = n; q.writeBuffer(this.frameBuf, 0, f);
     const v = this.main.data; for (const p of this.parts) p.prepare?.(i); v.set(i.camera, { tanX: i.tanX, tanY: i.tanY, near: i.near ?? .08 }, this.rw, this.rh, jx, jy, 0, i.lodScale); if (v.jumped) this.reset = true; this.writeView(this.main.slot);
     if (this.ambient.haze !== (i.haze ?? .8)) { this.ambient.haze = i.haze ?? .8; q.writeBuffer(this.ambient.params, 7 * 16 + 12, new Float32Array([this.ambient.haze])); }
   }

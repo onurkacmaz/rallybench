@@ -101,6 +101,8 @@ The first cell begins at −300 m (`meta.firstCell` = −30, 221 cells of `meta.
 
 **`stage/tex/*.avif`**: textures of road and ground, list and tile sizes in `stage/tex.json`.
 
+**`places/<place>/`** – the other roads ([places.md](places.md)): `track.pack`, `road.pack`, `land.pack`, `scatter.pack`, `props.pack`, `light.pack`, `ground_light.avif` in the formats above; everything else comes from `stage/`. `track.pack` has two more numbers: `meta.end` = place and direction of the plane where the world is mirrored behind the finish, `meta.place`. `light.pack` brings `banks` of its own (mist of the evening).
+
 **`sky/sky.pack`**: `rgb9e5` u32 `[h, w]` equirectangular sky of the film (`meta.scale` applied by the reader), `sh` f32 `[9, 3]`.
 
 ---

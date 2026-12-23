@@ -66,7 +66,7 @@ export class Game {
   /** Free drive: no clock, no finish, no penalties, nothing is written down. The road can be driven both ways, and the land beside it. */
   get free() { return this.loose; }
   /** name of the list that this computer keeps for car and weather */
-  get sheet() { return sheetOf(this.spec.id, this.climate.id); }
+  get sheet() { return sheetOf(this.spec.id, this.climate.id, this.track.meta.place); }
   /** Do the times count? false = nothing is read from the browser or kept there, no ghost (tests). */
   get counts() { return this.keep; }
   set counts(v: boolean) { this.keep = v; this.best = v ? loadBest(this.sheet) : null; this.hud.best = this.best?.time ?? null; if (!v) this.ghost = null; }

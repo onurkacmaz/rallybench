@@ -1,6 +1,7 @@
 /** The page "Best times": the table of the world and the list of this computer, one sheet with two tabs. One line is chosen, the rest of what is known about its run stands at the foot. */
 import { TOP, placeOf, type Board } from '../net/rules';
 import type { Scores } from '../net/scores';
+import { here, title } from '../places';
 import { h } from './dom';
 import type { Driver } from './driver';
 import { clock, delta, distance, speed, type Units } from './format';
@@ -28,7 +29,7 @@ export class TimesPage {
   constructor(private o: { /** name of the list, sheetOf() */ car: string; /** the weather, when it is not that of the film */ about: string; map: StageMap | null; units: Units; mark: Entry | null; driver: Driver; scores: Scores; back: Node; close(): void }) {
     paper(document.documentElement); const tab = (t: string, world: boolean) => { const b = h('button', 'tab', t); b.type = 'button'; b.tabIndex = -1; b.addEventListener('click', () => this.show(world)); return b; };
     this.tabs = [tab('World', true), tab('This computer', false)]; const table = h('div', 'table', h('div', 'line th', ...COLUMNS.map(c => h('span', '', c))), this.list, this.own, this.note, this.rail); this.list.addEventListener('scroll', () => this.scrolled());
-    this.el = h('section', 'page besttimes', h('div', 'tabs', ...this.tabs), h('div', 'paper sheet', h('header', '', h('div', '', h('h2', '', 'Best times'), h('p', '', this.about)), h('span', 'box', 'SS7')), table, this.foot), h('footer', 'hints', hint('↑ ↓', 'choose', 'Stick'), hint('← →', 'World, this computer', 'Stick'), o.back)); this.el.tabIndex = -1;
+    this.el = h('section', 'page besttimes', h('div', 'tabs', ...this.tabs), h('div', 'paper sheet', h('header', '', h('div', '', h('h2', '', 'Best times'), h('p', '', this.about)), h('span', 'box', here().box)), table, this.foot), h('footer', 'hints', hint('↑ ↓', 'choose', 'Stick'), hint('← →', 'World, this computer', 'Stick'), o.back)); this.el.tabIndex = -1;
     this.board = o.scores.table; this.show(true); void o.scores.load().then(b => { this.asked = true; if (b) { this.board = b; o.scores.lost(b, o.driver.id, o.driver.name); } if (this.world && this.el.isConnected) this.show(true); });
   }
   open() { this.el.focus({ preventScroll: true }); this.choose(this.at, true); }
@@ -47,7 +48,7 @@ export class TimesPage {
     if (world) {
       const known = this.lines.find(l => l.mine), time = known ? 0 : this.o.scores.best(d.name), own = known ?? (b && time ? { ...this.here(time / 1000), place: placeOf(b, time) } : null); const e = own ? line(own, count(own.place), 'mark') : line(null, '–'); if (!own) e.children[1].append(h('bdi', '', d.entered ? d.name : 'You'), h('small', '', b?.n ? 'not in the table yet' : '')); this.own.replaceChildren(e);
     } else this.own.replaceChildren();
-    this.about.textContent = `Trollvei 84, special stage 7${this.o.about ? ', ' + this.o.about.toLowerCase() : ''}${m ? ', ' + distance(m.finish - m.start, this.o.units) : ''}${world && b?.n ? `, ${count(b.n)} ${b.n === 1 ? 'driver' : 'drivers'}` : ''}`;
+    this.about.textContent = `${title()}${this.o.about ? ', ' + this.o.about.toLowerCase() : ''}${m ? ', ' + distance(m.finish - m.start, this.o.units) : ''}${world && b?.n ? `, ${count(b.n)} ${b.n === 1 ? 'driver' : 'drivers'}` : ''}`;
     const say = this.lines.length ? [] : !world ? ['No times yet.', 'Your first finish will stand here.'] : b ? ['Nobody stands here yet.', 'Be the first.'] : this.asked ? ['The world table cannot be reached at the moment.', 'Your best run is kept and sent later.'] : ['Calling the timekeepers']; this.note.replaceChildren(...say.map(s => h('span', '', s)));
     const i = this.lines.findIndex(l => l.mine); this.choose(Math.max(0, i), true); if (i > 0) { this.list.scrollTop = this.rows[Math.max(0, i - 4)].offsetTop - this.list.offsetTop; this.scrolled(); }
   }

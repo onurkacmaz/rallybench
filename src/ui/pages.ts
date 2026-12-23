@@ -1,5 +1,6 @@
 /** The pages that do not need the running game: loading screen, controls, credits, time card, and the page for browsers that cannot show the stage. */
 import type { HudState } from '../types';
+import { here, title } from '../places';
 import { AUTHOR, LOGO } from './author';
 import { Txt, h, markup } from './dom';
 import { FINISH_BOARD, START_BOARD } from './drawings';
@@ -21,7 +22,7 @@ export function authorLink(before = ''): HTMLAnchorElement { const a = h('a', 'a
 export function madeBy(): HTMLAnchorElement { const a = authorLink(); a.classList.add('made'); a.replaceChildren(h('small', '', 'Made by'), h('span', 'line', ...a.childNodes)); return a; }
 
 /** The road sign that is the title of the game: place and distance, as on the yellow signs beside Norwegian roads. */
-export function titleSign(): HTMLElement { const e = h('div', 'titlesign'); e.append(sign(592, 108, 42), h('span', 'place', 'Trollvei'), h('span', 'km', '84')); return e; }
+export function titleSign(): HTMLElement { const e = h('div', 'titlesign'); e.append(sign(592, 108, 42), h('span', 'place', here().sign[0]), h('span', 'km', here().sign[1])); return e; }
 
 /** Frame of the film as background; stays away when the file is missing. */
 function still(): HTMLElement { const e = h('div', 'still'), img = new Image(); img.alt = ''; img.onload = () => { e.append(img); requestAnimationFrame(() => e.classList.add('on')); }; img.src = 'assets/ui/still.avif'; return e; }
@@ -33,7 +34,7 @@ const MAP_W = 1440, MAP_H = 560, EDGE = 30, PTS = 320;
 
 export function loadPage(): LoadPage {
   const step = new Txt(), detail = new Txt(), pct = new Txt(), name = h('b', 'step'), more = h('span', 'detail'), num = h('b', 'pct'), box = h('div', 'bigmap'); name.append(step.node); more.append(detail.node); num.append(pct.node, h('small', '', '%'));
-  const el = h('section', 'load', still(), h('header', '', titleSign(), p('sub', 'Special stage 7, wet tarmac')), box, h('div', 'state', num, h('div', '', name, more)),
+  const el = h('section', 'load', still(), h('header', '', titleSign(), p('sub', here().stage.replace(/^./, c => c.toUpperCase()))), box, h('div', 'state', num, h('div', '', name, more)),
     h('footer', 'hints', ...driveHints()));
   // the drawing: a straight road until the stage is known, then it bends into the real one
   const svg = markup(`<svg viewBox="0 0 ${MAP_W} ${MAP_H}" style="width:${rem(MAP_W)};height:${rem(MAP_H)}"><path class="case"/><path class="out"/><path class="road"/><path class="done"/><g class="marks"></g><g class="head"><circle class="ring" r="10"/><circle r="10"/></g></svg>`); box.append(svg);
@@ -97,7 +98,7 @@ export function card(s: HudState, map: StageMap | null, units: Units, driver = '
   r.splits.forEach((t, i) => { const d = s.splits[i]?.delta; row('', 'Split ' + (i + 1), map ? distance(map.splits[i] - map.start, units) : '', figures(clock(t, 2, true), n), d == null ? '' : delta(d)); }); if (r.penalties) row('red', 'Penalties', '', [inked(h('b', '', `+${r.penalties.toFixed(0)} s`), n)], h('small', '', 'in the time'));
   row('total', 'Finish', distance(way, units), figures(clock(r.time, 2, true), n), r.previousBest !== null ? delta(r.time - r.previousBest) : '');
   const foot = (a: string, b: string) => h('div', '', h('small', '', a), h('b', '', b)), stamp = r.best ? h('div', 'stamp', r.previousBest === null ? 'First time' : 'New best') : null; stamp?.style.setProperty('--n', String(n + 1)); const place = ranked ? [foot('Place in the world', ''), foot('To the first', ''), foot('To the next', '')] : [];
-  paper(document.documentElement); const el = h('div', 'paper card', head('Time card', driver ? h('span', 'who', 'Driver', inked(h('bdi', '', driver), 3)) : 'Special stage 7', h('span', 'box', car.number)), rows, h('div', 'foot', foot('Top speed', `${speed(r.topSpeed, units)} ${units}`), foot('Average', whole ? `${speed(way / Math.max(1, r.time - r.penalties), units)} ${units}` : '–'), foot('Best time', best === null ? '–' : clock(best, 2, true)), ...place), h('footer', '', 'Trollvei 84, special stage 7', authorLink('Made by')), stamp);
+  paper(document.documentElement); const el = h('div', 'paper card', head('Time card', driver ? h('span', 'who', 'Driver', inked(h('bdi', '', driver), 3)) : here().stage.replace(/^./, c => c.toUpperCase()), h('span', 'box', car.number)), rows, h('div', 'foot', foot('Top speed', `${speed(r.topSpeed, units)} ${units}`), foot('Average', whole ? `${speed(way / Math.max(1, r.time - r.penalties), units)} ${units}` : '–'), foot('Best time', best === null ? '–' : clock(best, 2, true)), ...place), h('footer', '', title(), authorLink('Made by')), stamp);
   const fill = (i: number, a: string, b: string) => { place[i].firstElementChild!.textContent = a; place[i].lastElementChild!.replaceChildren(...b ? [inked(h('span', '', b), i + 5)] : []); };
   return { el, text: asText(r, way, units, driver, car.name), world(w, known = false) {
     if (!ranked) return; if (!w) { place[0].replaceChildren(h('small', 'later', 'The world table cannot be reached now, your best run is sent later.')); place[1].remove(); place[2].remove(); return; }

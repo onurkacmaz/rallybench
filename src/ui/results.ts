@@ -1,4 +1,5 @@
 /** Best times of this browser and the result as text. */
+import { here } from '../places';
 import type { RunResult } from '../types';
 import { AUTHOR } from './author';
 import { clock, delta, speed, type Units } from './format';
@@ -20,5 +21,5 @@ export const day = (t: number) => new Date(t).toLocaleDateString('en-GB', { day:
 /** The time card as plain text, for the clipboard. */
 export function asText(r: RunResult, way: number, units: Units, name = '', car = ''): string {
   const best = r.previousBest !== null ? ` (${r.best ? 'new best, ' : ''}${delta(r.time - r.previousBest)})` : '';
-  return [`TROLLVEI 84, SS7, ${(way / 1000).toFixed(2)} km`, name && `Driver ${name}`, car && `Car ${car}`, `Time ${clock(r.time, 2, true)}${best}`, r.splits.length ? `Splits ${r.splits.map(t => clock(t, 2, true)).join('  ')}` : '', r.penalties ? `Penalties +${r.penalties.toFixed(0)} s` : '', `Top speed ${speed(r.topSpeed, units)} ${units}`, `Made by ${AUTHOR.name}`, location.protocol === 'https:' ? location.origin + location.pathname : ''].filter(Boolean).join('\n');
+  return [`${here().name.toUpperCase()}, ${here().box}, ${(way / 1000).toFixed(2)} km`, name && `Driver ${name}`, car && `Car ${car}`, `Time ${clock(r.time, 2, true)}${best}`, r.splits.length ? `Splits ${r.splits.map(t => clock(t, 2, true)).join('  ')}` : '', r.penalties ? `Penalties +${r.penalties.toFixed(0)} s` : '', `Top speed ${speed(r.topSpeed, units)} ${units}`, `Made by ${AUTHOR.name}`, location.protocol === 'https:' ? location.origin + location.pathname : ''].filter(Boolean).join('\n');
 }

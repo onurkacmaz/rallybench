@@ -1,0 +1,37 @@
+# The places
+
+Three roads, chosen in the menu entry *Place* or with `/?place=vidda`. A page knows one place from its start to its end: another one saves the choice and loads the page again.
+
+| | Trollvei 84 | Bjørkedal 37 (`birk`) | Vindvidda 112 (`vidda`) |
+|---|---|---|---|
+| what grows there | dark spruce wood, the stage of the film | birches in autumn, brighter | heather, grass and stones, no trees; hills to the horizon |
+| height of the road, m | −1.6 … 7.3 | −4.5 … 7.8 | −0.2 … 15.7 |
+| things to hit | 11,994 | 9,532 | 1,352 |
+| the computer drives it in | 56.6 s | 56.9 s | 56.9 s |
+| to load, MB | | 45 | 38 |
+
+`src/places.ts` knows them: names, folder, and which files of `stage/` a place has of its own (`track road land scatter props light` and `ground_light`). The loader puts the folder of the place in their stead, everything else is shared. Only the files of the chosen place are loaded.
+
+Every car has a table of best times of its own on every road and in every weather. The number follows by itself from the fingerprint of the physics, which drives on the road; `sheetOf()` names the lists of this computer. The server checks runs on the road of the film only: runs from other places stand in their tables unchecked.
+
+## How a road is made (`pipeline/places`)
+
+The road of the film is cut into ten pieces where it is straight and level. They are turned, some of them are driven the other way round, and put behind each other in another order (`lay.py`, `PLACES[...]["order"]`: −4 = piece four backwards). Nothing is mirrored, so signs can be read and trees stand upright. First and last piece keep their place, because the boards of start and finish stand there; so all roads are 1604 m long.
+
+* Inside a piece everything still fits together: ground, plants, light, things to hit. Over a joint the heights of the ground are blended for 25 m on both sides, the slopes of the road for 14 m; physics and picture get the same numbers.
+* `make.py` writes all packs of a place in 20 seconds: centre line, height grids, map of the world to (s, d) and things to hit; road mesh; land, cut exactly at the joints; plants; posts and signs; light volume (its sides are turned with the pieces), openness, light on the ground. The mirror images behind both ends are made anew.
+* Below the land lies a coarse sheet that closes holes between pieces. The high moor has hills on it, up to 620 m away.
+* What grows is a function in `places.py`: it may leave things out, turn them into others or change their size. A trunk that a car can hit goes with its tree.
+* `bare` = no wood: light of the open sky everywhere. `lighter` = share of the open sky that thinner crowns let through.
+* `search.py` looks for orders that make a good road: it never comes nearer to itself than 150 m.
+
+```
+BUILD_DIR=<folder> PY=<python with numpy, scipy, pillow> sh pipeline/places/make.sh vidda       one minute, needs only public/assets/stage
+```
+
+`node test/places.test.ts [vidda]`: steps and kinks of the road, places found again, nothing on the road, a drive of the computer on wet and on white ground, a run that is checked again.
+
+## Known
+
+* The shadows of the evening sun are baked for the wood of the film only. In the birch wood `sun_through()` (`sun.wgsl`) makes streaks of light and shade out of noise, more light where the sky is open; on the moor nothing but the car throws a shadow.
+* The picture behind the loading screen shows Trollvei.

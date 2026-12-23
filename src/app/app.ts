@@ -4,6 +4,7 @@
  *   input → Game.update(dt) → cameras, weather → FrameInput → Renderer.render → interface → sound
  */
 import { CARS, carOf, type CarId, type CarSpec } from '../cars';
+import { PLACES, settle, type PlaceId } from '../places';
 import { physicsFor, weatherOf, WEATHERS, type WeatherId, type WeatherSpec } from '../weather';
 import type { HudState, Phase, Settings } from '../types';
 import { DEFAULT_SETTINGS } from '../types';
@@ -37,9 +38,9 @@ export class App {
   private robot: Robot | null = null; private raf = 0; private last = 0; private lastDraw = 0; private time = 0; private since = 0; private pictures = 0; private settle = SETTLE; private dead = false; private faults = 0; private phase: Phase | '' = ''; private idleMouse = 0; private wake: WakeLockSentinel | null = null; private outside = mat4.create(); /** the look of the damaged car has arrived */ private damaged: Promise<void> = Promise.resolve();
 
   constructor(readonly canvas: HTMLCanvasElement, readonly p: Params) {
-    this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.car && p.car in CARS) this.settings.car = p.car as CarId; if (p.weather && p.weather in WEATHERS) this.settings.weather = p.weather as WeatherId; if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
+    this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.car && p.car in CARS) this.settings.car = p.car as CarId; if (p.weather && p.weather in WEATHERS) this.settings.weather = p.weather as WeatherId; if (p.place && p.place in PLACES) this.settings.place = p.place as PlaceId; if (p.film !== null) this.settings.place = 'trollvei'; settle(this.settings.place); if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
     canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none';
-    if (p.ui) this.ui = new UI(document.body, this.settings, { start: () => { const f = () => this.go(() => this.game?.start()); if (this.changing) void this.changing.then(f); else f(); }, free: () => { const f = () => this.go(() => this.game?.roam()); if (this.changing) void this.changing.then(f); else f(); }, repair: () => this.go(() => this.game?.repair()), restart: () => this.go(() => this.game?.restart()), resume: () => this.go(() => this.game?.resume()), menu: () => this.game?.toMenu(), replay: () => this.game?.replay(), settings: s => this.use(s), car: id => this.change(id), weather: id => this.changeWeather(id), fullscreen: () => this.fullscreen() }, { test: p.test || undefined });
+    if (p.ui) this.ui = new UI(document.body, this.settings, { start: () => { const f = () => this.go(() => this.game?.start()); if (this.changing) void this.changing.then(f); else f(); }, free: () => { const f = () => this.go(() => this.game?.roam()); if (this.changing) void this.changing.then(f); else f(); }, repair: () => this.go(() => this.game?.repair()), restart: () => this.go(() => this.game?.restart()), resume: () => this.go(() => this.game?.resume()), menu: () => this.game?.toMenu(), replay: () => this.game?.replay(), settings: s => this.use(s), car: id => this.change(id), weather: id => this.changeWeather(id), place: id => this.travel(id), fullscreen: () => this.fullscreen() }, { test: p.test || undefined });
   }
 
   // ---------------------------------------------------------------- start
@@ -162,6 +163,8 @@ export class App {
   }
   /** Another weather: nothing has to be loaded. */
   private async changeWeather(id: WeatherId): Promise<boolean> { if (this.changing) await this.changing; const G = this.game; if (!G || G.phase !== 'menu') return false; this.settings.weather = id; if (weatherOf(id) !== G.climate) this.swap(G.spec, weatherOf(id)); return true; }
+  /** Another road: the whole world is another one, so the page begins anew. What was chosen last is kept by the interface. */
+  private travel(id: PlaceId): Promise<boolean> { saveSettings({ ...this.settings, place: id }); const u = new URL(location.href), named = u.searchParams.has('place'); u.searchParams.delete('place'); if (named) location.assign(u); else location.reload(); return new Promise(() => {}); }
   /** A new session in the menu, seen by the same camera. */
   private swap(spec: CarSpec, climate: WeatherSpec) { const G = this.game!, next = new Game(this.track, null, this.settings, spec, G.input, climate); next.counts = !this.p.test; next.camera = G.camera; next.menuCamera = G.menuCamera; this.game = next; this.settle = SETTLE; this.scene.restart(next); }
   private toggleHud() { const s = { ...this.settings, hud: !this.settings.hud }; this.settings = s; this.ui?.setSettings(s); saveSettings(s); this.game?.setSettings(s); }

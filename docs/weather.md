@@ -8,7 +8,7 @@
 | Evening sun (`sunny`) | the second sun of the film on the whole stage, dry road | no water, 9 % more grip | 55.1 s |
 | Dry and grey (`grey`) | closed clouds, dry road | the same | 55.1 s |
 | Downpour (`storm`) | most rain, wind, dark sky | puddles half as deep again, 7 % less grip | 60.6 s |
-| Thick fog (`fog`) | nine times the fog of the film | as in the film | 56.6 s |
+| Thick fog (`fog`) | twenty times the fog of the film, white under the crowns too | as in the film | 56.6 s |
 | Night (`night`) | a hundredth of the sky: the lamps light the road | as in the film | 56.6 s |
 | Snow (`snow`) | snow on road, land and plants, flakes | half the grip, soft curve | 77.9 s |
 

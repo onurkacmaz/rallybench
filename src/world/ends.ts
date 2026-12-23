@@ -9,7 +9,10 @@ export const REACH = 300;
 export type End = 0 | 1 | 2;
 interface Plane { x: number; y: number; /** unit vector that points away from the stage */ tx: number; ty: number }
 /** [1] behind the start, [2] behind the finish */
-export const PLANES: readonly [null, Plane, Plane] = [null, { x: 0, y: 0, tx: 0, ty: -1 }, { x: -777.021627, y: 907.321729, tx: -.9495666026, ty: -.3135654114 }];
+export const PLANES: [null, Plane, Plane] = [null, { x: 0, y: 0, tx: 0, ty: -1 }, { x: -777.021627, y: 907.321729, tx: -.9495666026, ty: -.3135654114 }];
+const FILM = PLANES[2];
+/** Another place ends elsewhere (`meta.end` of its track.pack); none = the road of the film. */
+export function endsAt(p?: Plane | null) { PLANES[2] = p ?? FILM; }
 
 /** Distance along the stage of the original of s. */
 export const foldS = (s: number) => (s < 0 ? -s : s > LENGTH ? 2 * LENGTH - s : s);

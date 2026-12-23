@@ -1,5 +1,6 @@
 /** The rows of the settings page, and the place where the settings are kept between visits. */
 import { CAR_IDS } from '../cars';
+import { PLACE_IDS } from '../places';
 import { WEATHER_IDS } from '../weather';
 import { DEFAULT_SETTINGS, type Settings } from '../types';
 import { clamp } from './format';
@@ -12,7 +13,7 @@ export const chosen = () => own;
 /** Settings of the last visit, or the defaults. Unknown or damaged values are ignored. */
 export function loadSettings(): Settings {
   const s: any = { ...DEFAULT_SETTINGS };
-  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (CAR_IDS.includes(o.car)) s.car = o.car; if (WEATHER_IDS.includes(o.weather)) s.weather = o.weather; own = o.v === 2 ? 'quality' in o : o.quality === 'ultra' || (o.maxPixels ?? 2560) !== 2560; for (const r of ROWS) if (r.key in o && r.valid(o[r.key]) && (own || (r.key !== 'quality' && r.key !== 'maxPixels'))) s[r.key] = o[r.key]; } catch { /* private window */ }
+  try { const o = JSON.parse(localStorage.getItem(KEY) ?? '{}'); if (CAR_IDS.includes(o.car)) s.car = o.car; if (WEATHER_IDS.includes(o.weather)) s.weather = o.weather; if (PLACE_IDS.includes(o.place)) s.place = o.place; own = o.v === 2 ? 'quality' in o : o.quality === 'ultra' || (o.maxPixels ?? 2560) !== 2560; for (const r of ROWS) if (r.key in o && r.valid(o[r.key]) && (own || (r.key !== 'quality' && r.key !== 'maxPixels'))) s[r.key] = o[r.key]; } catch { /* private window */ }
   return s;
 }
 /** before = what they were: tells whether somebody has just chosen the graphics or the sharpness */

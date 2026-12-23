@@ -4,6 +4,7 @@
  * Enter always means the road sign, whatever has the cursor, and every letter goes into the name. The big sign is a real link, so no browser blocks it. Whoever comes back from there, or waits a few seconds, is entered;
  * nothing is checked, so people who follow already get in the same way. There is no second button beside it: everybody sees the page of the author once. Works with keyboard, gamepad, mouse and touch.
  */
+import { title } from '../places';
 import { cleanName } from '../net/name';
 import { AUTHOR, LOGO } from './author';
 import { h, markup } from './dom';
@@ -28,7 +29,7 @@ export class EntryForm {
   constructor(private driver: Driver, readonly first: boolean, about: [string, string][], private on: EntryEvents, private typing: boolean, /** takes the runs of this browser out of the table of the world; missing = there are none */ private wipe?: () => Promise<boolean>) {
     paper(document.documentElement); this.asks = first && AUTHOR.ask; this.field = new Letters(driver.entered ? driver.name : '', driver.name, () => this.check());
     this.field.refused = () => { this.rule.classList.remove('bad'); void this.rule.offsetWidth; this.rule.classList.add('bad'); this.shown = performance.now(); };
-    const sheet = h('div', 'paper form', h('header', '', h('div', '', h('h2', '', 'Entry form'), h('p', '', 'Trollvei 84, special stage 7')), h('span', 'box', '84')), h('p', 'th', 'Name on the time card'), this.field.el, this.rule, h('div', 'foot', ...about.map(([a, b]) => h('div', '', h('small', '', a), h('b', '', b)))), h('div', 'stamp', 'Accepted'));
+    const sheet = h('div', 'paper form', h('header', '', h('div', '', h('h2', '', 'Entry form'), h('p', '', title())), h('span', 'box', '84')), h('p', 'th', 'Name on the time card'), this.field.el, this.rule, h('div', 'foot', ...about.map(([a, b]) => h('div', '', h('small', '', a), h('b', '', b)))), h('div', 'stamp', 'Accepted'));
     if (first) this.wipe = undefined; this.quiet.type = 'button'; this.quiet.addEventListener('click', () => { if (this.wipe) void this.remove(this.wipe); }); this.quiet.addEventListener('pointermove', () => this.select(2)); this.quiet.hidden = !this.wipe;
     this.go = this.big(); this.el = h('section', 'page side entry', sheet, this.go, this.quiet, this.keys); this.select(1); this.hints();
   }

@@ -32,7 +32,7 @@ export const WEATHERS: Record<WeatherId, WeatherSpec> = {
   sunny: { id: 'sunny', name: 'Evening sun', note: 'Dry, most grip', road: 'dry tarmac', number: 1, ground: DRY, at: still({ sun: 1, wet: 0, wind: .7, sky: 1.35 }, second) },
   grey: { id: 'grey', name: 'Dry and grey', note: 'Closed clouds, no rain', road: 'dry tarmac', number: 2, ground: DRY, at: still({ wet: 0, fog: .8 }) },
   storm: { id: 'storm', name: 'Downpour', note: 'Deep puddles', road: 'flooded tarmac', number: 3, ground: { water: 1.5, tarmac: { mu: .88 }, dirt: { mu: .69 }, soft: { mu: .54 } }, at: still({ rain: 1, wet: 1.4, fog: 2, sky: .6, wind: 2.4 }) },
-  fog: { id: 'fog', name: 'Thick fog', note: 'You see 60 metres', road: 'wet tarmac in fog', number: 4, ground: { water: 1 }, at: still({ rain: .12, fog: 9, sky: .92, wind: .4 }) },
+  fog: { id: 'fog', name: 'Thick fog', note: 'You see 60 metres', road: 'wet tarmac in fog', number: 4, ground: { water: 1 }, at: still({ rain: .12, fog: 21, sky: .92, wind: .4 }) },
   night: { id: 'night', name: 'Night', note: 'Only your lamps', road: 'wet tarmac at night', number: 5, ground: { water: 1 }, at: still({ rain: .4, sky: .012, fog: 1.3 }) },
   snow: { id: 'snow', name: 'Snow', note: 'Half the grip', road: 'snow on tarmac', number: 6, ground: { water: 0, tarmac: { mu: .50, peakX: .17, peakY: .24, shape: 1.14, roll: .030 }, dirt: { mu: .46, peakX: .22, peakY: .28, shape: 1.10, roll: .055 }, soft: { mu: .42, roll: .15 } }, at: still({ rain: .10, wet: .25, flakes: .85, cover: 1, fog: 1.9, sky: 1, wind: .8 }) },
 };
@@ -47,5 +47,5 @@ export function physicsFor(car: CarParams, w: WeatherSpec): CarParams {
   const on = (own: GripSet, base: GripSet, now?: Partial<GripSet>): GripSet => ({ ...own, ...now, mu: now?.mu ? now.mu * own.mu / base.mu : own.mu });
   if (!p) of.set(w.id, p = { ...car, water: car.water * g.water, climate: w.number, tarmac: on(car.tarmac, CAR.tarmac, g.tarmac), dirt: on(car.dirt, CAR.dirt, g.dirt), soft: on(car.soft, CAR.soft, g.soft) }); return p;
 }
-/** Name of the list of times and of the best run that this computer keeps: every car and every weather by itself. The names from before there were weathers stay. */
-export const sheetOf = (car: string, weather: string) => weather === 'film' ? car : `${car}.${weather}`;
+/** Name of the list of times and of the best run that this computer keeps: every car, every weather and every place by itself. The names from before there were weathers and places stay. */
+export const sheetOf = (car: string, weather: string, place = 'trollvei') => [car, ...(weather === 'film' ? [] : [weather]), ...(place === 'trollvei' ? [] : [place])].join('.');
