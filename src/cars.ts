@@ -18,7 +18,7 @@ export interface CarSpec {
   physics: CarParams;
   /** Only with a bodywork of its own (missing = the car of the film, whose cabin fits its bodywork). */
   own?: {
-    /** mouth of the exhaust, car space */ exhaust: [number, number, number];
+    /** mouth of the exhaust, car space; with two pipes the place between them and half the way from one to the other */ exhaust: [number, number, number, number?];
     /** camera over the bonnet: height and place */ bonnet: [number, number, number];
     /** boxes of the parts that can get loose, see src/damage/parts.ts */ parts: Partial<Record<PartName, Box>>;
     /** corners of the side windows (y, z) and of the rear window (x, z), clockwise or not: along these broken glass stays in its frame */ panes: { door: [number, number][]; quarter: [number, number][]; rear: [number, number][]; /** normal of the rear window (y, z) and the y in front of which it ends */ slope: [number, number]; from: number; /** middle of the B pillar */ pillar: number };
@@ -46,7 +46,7 @@ export const CARS: Record<CarId, CarSpec> = {
   hoshi: {
     id: 'hoshi', name: 'Hoshi 22R', note: 'Long and calm', number: '5', folder: 'cars/hoshi', physics: HOSHI,
     own: {
-      exhaust: [.43, -2.22, .29], bonnet: [0, .90, 1.13],
+      exhaust: [.43, -2.235, .29], bonnet: [0, .90, 1.13],
       parts: { body: box(-.89, .89, -2.16, 2.13, .2, 1.44), bumperF: box(-.89, .89, 1.5, 2.15, .19, .60), bonnet: box(-.69, .69, .84, 2.05, .74, .96), bumperR: box(-.89, .89, -2.17, -1.45, .29, .605), spoiler: box(-.68, .68, -2.18, -1.74, .99, 1.34), scoop: box(-.17, .17, -.38, -.02, 1.42, 1.49), rear: box(-.60, .60, -1.60, -1.02, 1.02, 1.35), windscreen: box(-.67, .67, .12, .90, .93, 1.36),
         ...pairs({ mirror: box(.75, 1.0, .59, .70, .94, 1.07), skirt: box(.76, .83, -.83, .83, .2, .27), flapF: box(.655, .88, .75, .79, .075, .34), flapR: box(.655, .88, -1.71, -1.67, .075, .34), head: box(.375, .80, 1.75, 2.06, .605, .742), corner: box(.505, .755, 1.90, 2.06, .505, .556), tail: box(.425, .80, -2.14, -1.92, .728, .882), door: box(.58, .76, -.45, .72, .95, 1.37), quarter: box(.55, .74, -1.24, -.51, .98, 1.36) }) },
       panes: { door: [[.724, .956], [.120, 1.334], [-.399, 1.368], [-.448, .966]], quarter: [[-.540, .984], [-.512, 1.362], [-.860, 1.336], [-1.240, 1.072], [-1.205, 1.004]], rear: [[-.612, 1.03], [-.470, 1.338], [.470, 1.338], [.612, 1.03]], slope: [-.50, .866], from: -.98, pillar: -.49 },
@@ -56,7 +56,7 @@ export const CARS: Record<CarId, CarSpec> = {
   kobold: {
     id: 'kobold', name: 'Kobold RX43', note: 'Short, strong, restless', number: '43', folder: 'cars/kobold', physics: KOBOLD,
     own: {
-      exhaust: [.03, -1.89, .374], bonnet: [0, 1.02, 1.19],
+      exhaust: [0, -1.88, .374, .062], bonnet: [0, 1.02, 1.19],
       parts: { body: box(-.92, .92, -1.88, 2.03, .2, 1.46), bumperF: box(-.92, .92, 1.5, 2.08, .19, .80), bonnet: box(-.71, .71, 1.02, 1.95, .80, 1.0), bumperR: box(-.92, .92, -1.88, -1.45, .22, .70), spoiler: box(-.63, .63, -1.87, -1.33, 1.23, 1.60), scoop: box(-.21, .21, -.38, .02, 1.42, 1.51), rear: box(-.54, .54, -1.78, -1.50, 1.11, 1.34), windscreen: box(-.68, .68, .14, 1.07, 1.0, 1.39),
         ...pairs({ mirror: box(.77, 1.05, .64, .75, .98, 1.12), skirt: box(.78, .85, -.81, .81, .2, .275), flapF: box(.69, .905, .74, .78, .075, .34), flapR: box(.69, .905, -1.72, -1.68, .075, .34), head: box(.40, .80, 1.30, 1.98, .67, .95), tail: box(.55, .80, -1.80, -1.50, .80, 1.075), door: box(.62, .79, -.44, .61, .98, 1.365), quarter: box(.58, .77, -1.36, -.52, 1.05, 1.36) }) },
       panes: { door: [[.610, .985], [.082, 1.341], [-.374, 1.361], [-.432, 1.040]], quarter: [[-.570, 1.058], [-.522, 1.360], [-.960, 1.337], [-1.360, 1.205], [-1.330, 1.140]], rear: [[-.535, 1.115], [-.485, 1.338], [.485, 1.338], [.535, 1.115]], slope: [-.775, .632], from: -1.42, pillar: -.48 },

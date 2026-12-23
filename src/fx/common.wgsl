@@ -15,6 +15,7 @@ struct FxFrame {
   veil: vec4f,                          // mist behind the car that shows no parcels: area per metre of its way, bend of the way, speed, how far it reaches
   steam: vec4f,                         // out of the engine: seconds since the leak began, its size, how long a parcel can be seen, turning of the car, rad/s
   steam2: vec4f,                        // where it leaks across the car, m; 1 = the bonnet is gone; 1 = seen from the seat; parcels now
+  mouth: vec4f,                         // of the exhaust, car space; half the way between two pipes, 0 = one pipe
 }
 @group(1) @binding(0) var<uniform> X: FxFrame;
 
