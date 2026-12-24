@@ -75,6 +75,7 @@ export function shotsOf(T: Track): Shot[] {
   if (!T.endless) return SHOTS; let o = made.get(T); if (o) return o; o = [{ ...SHOTS[0] }]; made.set(T, o); const P = centrePoint(), F = T.finish, tripod = SHOTS.filter(q => q.kind === 'stand' && !['start', 'finish'].includes(q.name)), other = SHOTS.filter(q => q.kind !== 'stand'); let s = SHOTS[0].to, i = 0, j = 0;
   while (s < F - 30) {
     // a bend that ends within the next 150 m, else open road
+    if (T.wide > 100) { let m = 0, most = 1 / 45; for (let q = s + 30; q < s + 120; q += 3) { T.sample(q, P); if (Math.abs(P.curvature) > most) { most = Math.abs(P.curvature); m = q; } else if (m && Math.abs(P.curvature) < most * .4) break; } if (m && i % 3 !== 2) { const q = tripod[j++ % tripod.length], to = Math.min(m + 30, F - 30); T.sample(m, P); o.push({ ...q, name: 'corner', from: s, to, s: m, d: -Math.sign(P.curvature) * 5.2, h: 1.5 + j % 3 * .5, near: 9 }); s = to; i++; continue; } }      // streets: straight ahead at the corner
     let at = 0; for (let q = s + 45; q < s + 135; q += 5) { T.sample(q, P); const k = Math.abs(P.curvature); T.sample(q + 12, P); if (k > 1 / 130 && Math.abs(P.curvature) < k * .5) { at = q; break; } }
     if (at && i % 3 !== 2) { const q = tripod[j++ % tripod.length], to = Math.min(at + 34, F - 30); T.sample(at - 10, P); o.push({ ...q, name: 'bend', from: s, to, s: at + 16, d: Math.sign(P.curvature || 1) * -(3.2 + j % 3 * .3) }); s = to; }
     else { const q = other[i % other.length], long = q.kind === 'drone' ? 170 : 92, to = Math.min(s + long, F - 30); o.push({ ...q, from: s, to }); s = to; } i++;
@@ -202,8 +203,11 @@ export class Cameras {
     const px = x - x0, py = y - y0, more = Math.hypot(px, py) > Math.hypot(this.pushX, this.pushY), f = fresh ? 1 : 1 - Math.exp(-dt / (more ? .07 : .3)); this.pushX += (px - this.pushX) * f; this.pushY += (py - this.pushY) * f; w.x = x0 + this.pushX; w.y = y0 + this.pushY;
     // never into the car, not even for a moment: an oval 1.2 m outside of its body
     const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), ex = w.x - c.x, ey = w.y - c.y, side = (ex * cs - ey * sn) / 2.9, ahead = (ex * sn + ey * cs) / 4.1, near = Math.hypot(side, ahead); if (near < 1) { const g = near > .05 ? 1 / near : 0; w.x = g ? c.x + ex * g : c.x - sn * 4.1; w.y = g ? c.y + ey * g : c.y - cs * 4.1; }
-    for (const q of T.solidsNear(w.x, w.y, .25, this.near)) { if (q.kind !== 'fixed' || q.top < z) continue; const dx = w.x - q.x, dy = w.y - q.y, l = Math.hypot(dx, dy) || 1, u = (q.r + .25) / l; w.x = q.x + dx * u; w.y = q.y + dy * u; } T.project(w.x, w.y, c.s, this.sd);
+    for (const q of T.solidsNear(w.x, w.y, .25, this.near)) { if (q.kind !== 'fixed' || q.top < z) continue; const dx = w.x - q.x, dy = w.y - q.y, l = Math.hypot(dx, dy) || 1, u = (q.r + .25) / l; w.x = q.x + dx * u; w.y = q.y + dy * u; } this.before(c, z); T.project(w.x, w.y, c.s, this.sd);
   }
+
+  /** Never behind a wall (the city): the place in w comes nearer to the car until nothing stands between them. */
+  private before(c: CarState, z: number, least = .3) { const w = this.w, dx = w.x - c.x, dy = w.y - c.y, l = Math.hypot(dx, dy), k = l > .5 ? this.track.open(c.x, c.y, w.x + dx / l * .4, w.y + dy / l * .4, z) : 1; if (k >= 1) return; const f = Math.max((k * (l + .4) - .4) / l, Math.min(least, 2.4 / l)); w.x = c.x + dx * f; w.y = c.y + dy * f; }
 
   /** The free look: how much of the way from the car to the place x, y is open, 0 … 1. The camera comes closer in front of a trunk instead of going around it, and softly, because it feels the trunk 90 cm beside its way. */
   private arm(c: CarState, x: number, y: number): number {
@@ -230,6 +234,7 @@ export class Cameras {
     }
     // moving cameras have weight, all of them have an operator who is a little late; the one on a tripod aims ahead of the car for that
     const S = this.smooth; if (q.kind !== 'stand') { if (fresh) { S.x = x; S.y = y; S.z = z; } const a = 1 - Math.exp(-dt / (q.kind === 'drone' ? .28 : .06)), b = 1 - Math.exp(-dt / .12); S.x += (x - S.x) * a + c.vx * dt * way * (1 - a); S.y += (y - S.y) * a + c.vy * dt * way * (1 - a); S.z += (z - S.z) * b; x = S.x; y = S.y; z = S.z + .012 * n(1.3, 9); }
+    { const w = this.w; w.x = x; w.y = y; this.before(c, z, .15); x = w.x; y = w.y; }
     if (q.aim) on(q.aim[0], q.aim[1], q.aim[2]); else on(0, .5, .62); const lead = q.kind === 'stand' ? .10 : 0; let ax = this.w.x + c.vx * lead, ay = this.w.y + c.vy * lead, az = this.w.z; if (q.kind === 'drone') { const s = T.within(c.s + 6 + 22 * e); T.toWorld(s, 0, this.w); ax = ax * .4 + this.w.x * .6; ay = ay * .4 + this.w.y * .6; az = az * .4 + this.w.z * .6; }
     const dx = ax - x, dy = ay - y, dz = az - z, h = Math.hypot(dx, dy), A = Math.atan2(dx, dy), E = Math.atan2(dz, h), near = Math.hypot(h, dz); if (fresh) { this.aimA.set(A); this.aimE.set(E); this.shock = 0; } const hz = (q.kind === 'stand' ? 2.3 : 3.2) * (near < 9 ? 1 + 1.2 * (1 - near / 9) : 1), a = this.aimA.step(this.aimA.x + turn(this.aimA.x, A), hz, .85, dt), b = this.aimE.step(E, hz, .85, dt);
     if (still) this.shock *= Math.exp(-dt * 3); else this.shock = Math.exp(-((near / 5) ** 2)) * Math.min(Math.hypot(c.vx, c.vy) / 25, 1); const j = (.0022 + .0045 * this.shock) * (q.kind === 'stand' ? 1 : .6) * Math.max(k, .25), aa = a + j * (n(.7, 1) + .4 * n(1.9, 2) + .13 * n(4.3, 3)), bb = b + j * .8 * (n(.8, 4) + .4 * n(2.1, 5) + .13 * n(4.7, 6));

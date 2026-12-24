@@ -6,7 +6,6 @@ import { Sun } from './sun';
 import type { Loader } from '../core/loader';
 import type { FrameInput, WorldView } from './parts';
 import type { Renderer } from './renderer';
-import type { Stream } from './stream';
 
 const W = 2048, H = 1024;
 /** half width in metres, how far the camera may go before it is drawn anew, how far ahead of the camera its middle lies, metres towards the sun from which things still throw their shadow in */
@@ -16,7 +15,8 @@ const SOFT = .014;
 
 export class MapSun extends Sun {
   private wood!: GPUTexture; private views: WorldView[] = []; private layers: GPUTextureView[] = []; private at = [NEAR, WIDE].map(() => ({ x: 1e9, y: 1e9, z: 0, up: 1, t: -1e9, pieces: -1 })); private dir = [0, 0, 0]; private clock = 0;
-  constructor(R: Renderer, private stream: Stream) { super(R); }
+  /** stream: how many pieces of the world are there; when it changes the pictures are made anew */
+  constructor(R: Renderer, private stream: { there: { size: number } }) { super(R); }
 
   override async load(_: Loader) {
     const R = this.R, d = R.gpu.device; await Promise.all([this.car(), this.shafts().catch(e => { this.pipes = null; console.error('no beams in the haze:', String(e)); })]); this.wood = target(d, { w: W, h: H, layers: 2, format: DEPTH, label: 'wood, seen from the sun' });

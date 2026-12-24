@@ -34,7 +34,7 @@ const BACK = .35;
 /** Edges of the body, car space: middle, half length across and along the car. */
 const EDGES = [...[-1, 1].flatMap(e => [[e * .86, -.36, .90, 0, 1.36], [e * .60, -.58, 1.42, 0, .70], [e * .80, 1.45, .74, 0, .45], [e * .86, 0, .27, 0, 1.2]]), [0, 1.93, .68, .75, 0], [0, .14, 1.42, .55, 0], [0, -1.32, 1.42, .55, 0], [0, -1.74, .92, .72, 0], [0, 1.97, .30, .72, 0], [0, -1.80, .33, .72, 0]];
 const never = (seed: number): Fate => ({ loose: Infinity, gone: Infinity, side: 0, force: 0, x: 0, y: 0, z: 0, seed, off: null });
-const MADE: Record<string, Made> = { tree: 'wood', stump: 'wood', log: 'wood', stack: 'wood', pole: 'wood', post: 'wood', fence: 'wood', board: 'wood', boulder: 'stone', culvert: 'stone', sign: 'metal' };
+const MADE: Record<string, Made> = { tree: 'wood', stump: 'wood', log: 'wood', stack: 'wood', pole: 'wood', post: 'wood', fence: 'wood', board: 'wood', boulder: 'stone', culvert: 'stone', sign: 'metal', wall: 'stone', planter: 'stone', fountain: 'stone', statue: 'stone', clock: 'stone', car: 'metal', container: 'metal', lamp: 'metal', signal: 'metal', name: 'metal', hydrant: 'metal', box: 'metal', mail: 'metal', shelter: 'metal', column: 'metal', flag: 'metal', wheel: 'metal', crane: 'metal', bollard: 'metal', bin: 'metal', bikes: 'metal', chevron: 'metal' };
 
 export class Damage implements DamageState {
   version = 1; readonly dents: Dent[] = []; readonly stars: Star[] = []; readonly bursts: Burst[] = []; readonly fate: Fate[] = []; steam = Infinity; leak = 0;

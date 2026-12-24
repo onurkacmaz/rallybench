@@ -9,7 +9,7 @@ import { CELL, clamp, DS, NetTrack, PER, step3, type LandGrid, type Road } from 
 import { centrePoint, surfacePoint, type CentrePoint, type Solid, type SolidKind, type StagePoint, type SurfacePoint, type TrackMeta, type Vec3, type Wall } from './track.ts';
 
 export interface TownMeta {
-  place: string; length: number; land: LandGrid; kerb: { x0: number; y0: number; step: number; w: number; h: number; unit: number; rise: number }; kinds: string[]; widths: number[]; walks: number[]; parks: number[]; limits: number[]; types: string[]; styles: string[]; roofs: string[]; zones: Record<string, number>; names: string[]; water: number;
+  place: string; length: number; land: LandGrid; kerb: { x0: number; y0: number; step: number; w: number; h: number; unit: number; rise: number }; kinds: string[]; widths: number[]; walks: number[]; parks: number[]; limits: number[]; /** numbers of the common light, see AmbientParams in ambient.wgsl */ light: number[]; types: string[]; styles: string[]; roofs: string[]; zones: Record<string, number>; names: string[]; water: number;
 }
 export interface TownArrays {
   ctrl: Float32Array; half: Uint8Array; line: Int16Array; road: Float32Array; road_first: Uint32Array; street: Uint16Array; cut: Float32Array; node: Float32Array; border: Float32Array; border_first: Uint32Array; border_walk: Uint8Array; block: Uint8Array; ground: Float32Array; ground_ib: Uint32Array; ground_first: Uint32Array; ground_kind: Uint8Array;
@@ -145,9 +145,9 @@ export class TownTrack extends NetTrack {
     out.length = 0; const n = ++this.tick, u0 = Math.max(Math.floor((x - r - this.x0) / SQUARE), 0), u1 = Math.min(Math.floor((x + r - this.x0) / SQUARE), this.gw_ - 1), v0 = Math.max(Math.floor((y - r - this.y0) / SQUARE), 0), v1 = Math.min(Math.floor((y + r - this.y0) / SQUARE), this.gh_ - 1);
     for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) for (let c = v * this.gw_ + u, k = this.wStart[c]; k < this.wStart[c + 1]; k++) { const i = this.wItems[k]; if (this.stamp[i] === n) continue; this.stamp[i] = n; const w = this.walls[i], px = x - w.ax, py = y - w.ay, t = clamp(px * w.tx + py * w.ty, 0, w.len), dx = px - w.tx * t, dy = py - w.ty * t; if (dx * dx + dy * dy < r * r && (!w.stage || !this.all)) out.push(w); } return out;
   }
-  /** Can one see from one place to the other, at the height z? */
-  override clear(x0: number, y0: number, x1: number, y1: number, z: number): boolean {
-    const dx = x1 - x0, dy = y1 - y0, L = Math.sqrt(dx * dx + dy * dy), n = Math.max(1, Math.ceil(L / (SQUARE * .5))); let last = -1; for (let i = 0; i <= n; i++) { const c = this.square(x0 + dx * i / n, y0 + dy * i / n); if (c === last) continue; last = c; for (let k = this.wStart[c]; k < this.wStart[c + 1]; k++) { const w = this.walls[this.wItems[k]]; if (w.top < z) continue; const ex = w.bx - w.ax, ey = w.by - w.ay, den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue; const t = ((w.ax - x0) * ey - (w.ay - y0) * ex) / den, u = ((w.ax - x0) * dy - (w.ay - y0) * dx) / den; if (t > 0 && t < 1 && u > -.01 && u < 1.01) return false; } } return true;
+  /** How far can one see from one place towards the other, at the height z? */
+  override open(x0: number, y0: number, x1: number, y1: number, z: number): number {
+    const dx = x1 - x0, dy = y1 - y0, L = Math.sqrt(dx * dx + dy * dy), n = Math.max(1, Math.ceil(L / (SQUARE * .5))); let last = -1, first = 1; for (let i = 0; i <= n; i++) { const c = this.square(x0 + dx * i / n, y0 + dy * i / n); if (c === last) continue; last = c; for (let k = this.wStart[c]; k < this.wStart[c + 1]; k++) { const w = this.walls[this.wItems[k]]; if (w.top < z) continue; const ex = w.bx - w.ax, ey = w.by - w.ay, den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue; const t = ((w.ax - x0) * ey - (w.ay - y0) * ex) / den, u = ((w.ax - x0) * dy - (w.ay - y0) * dx) / den; if (t > 0 && t < first && u > -.01 && u < 1.01) first = t; } if (first < i / n) break; } return first;
   }
 
   // ---------------------------------------------------------------- weather and interface

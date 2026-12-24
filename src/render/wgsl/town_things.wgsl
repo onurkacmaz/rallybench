@@ -4,10 +4,10 @@ struct ThingIn { @builtin(position) pix: vec4f, @location(0) rel: vec3f, @locati
 const PAINTS = array<vec3f, 16>(vec3f(.62, .62, .60), vec3f(.36, .37, .38), vec3f(.075, .080, .085), vec3f(.012, .012, .014), vec3f(.020, .055, .17), vec3f(.34, .020, .018), vec3f(.022, .085, .050), vec3f(.42, .37, .27), vec3f(.13, .24, .36), vec3f(.55, .24, .02), vec3f(.36, .07, .035), vec3f(.04, .14, .27), vec3f(.42, .27, .07), vec3f(.07, .20, .12), vec3f(.36, .36, .35), vec3f(.28, .11, .04));
 
 @vertex fn thing_vs(@builtin(instance_index) id: u32, @location(0) pos: vec3f, @location(1) nrm: vec4f, @location(2) color: vec4f, @location(3) uv: vec2f) -> ThingIn {
-  let I = townThings[id]; var p = pos; var n = nrm.xyz; let move = u32(round(nrm.w * 127));
-  if (move == 1u) { let w = p.x * 2.6 - F.time * 6.5 + I.k.x; let a = .16 * p.x * min(length(F.wind.xy) * .8 + .25, 1.3); p.y += sin(w) * a; p.z -= p.x * p.x * .05; n = normalize(vec3f(-cos(w) * a * 2.6 * sign(n.y + .001), n.y, 0)); }
-  else if (move == 2u) { let a = F.time * .07; let c = cos(a); let s = sin(a); let q = vec2f(p.x, p.z - 17.5); p = vec3f(q.x * c - q.y * s, p.y, q.x * s + q.y * c + 17.5); n = vec3f(n.x * c - n.z * s, n.y, n.x * s + n.z * c); }
-  else if (move == 3u) { p.z += sin(F.time * .9 + I.x.w) * .07; p.x += p.z * sin(F.time * .7 + I.y.w) * .012; }
+  let I = townThings[id]; var p = pos; var n = nrm.xyz; let motion = u32(round(nrm.w * 127));
+  if (motion == 1u) { let w = p.x * 2.6 - F.time * 6.5 + I.k.x; let a = .16 * p.x * min(length(F.wind.xy) * .8 + .25, 1.3); p.y += sin(w) * a; p.z -= p.x * p.x * .05; n = normalize(vec3f(-cos(w) * a * 2.6 * sign(n.y + .001), n.y, 0)); }
+  else if (motion == 2u) { let a = F.time * .07; let c = cos(a); let s = sin(a); let q = vec2f(p.x, p.z - 17.5); p = vec3f(q.x * c - q.y * s, p.y, q.x * s + q.y * c + 17.5); n = vec3f(n.x * c - n.z * s, n.y, n.x * s + n.z * c); }
+  else if (motion == 3u) { p.z += sin(F.time * .9 + I.x.w) * .07; p.x += p.z * sin(F.time * .7 + I.y.w) * .012; }
   let foot = vec3f(I.x.w, I.y.w, I.z.w); let q = vec3f(dot(I.x.xyz, p), dot(I.y.xyz, p), dot(I.z.xyz, p)); var o: ThingIn; o.rel = foot - V.cam + q; if (V.kind == 1) { let below = dot(V.mirrorClip.xyz, foot + q) + V.mirrorClip.w; if (below < 0) { o.rel -= V.mirrorClip.xyz * below; } }
   o.pix = V.viewProj * vec4f(o.rel, 1); o.n = vec3f(dot(I.x.xyz, n), dot(I.y.xyz, n), dot(I.z.xyz, n)); o.uv = uv; o.made = u32(round(color.a * 255)) >> 3u; o.color = vec4f(srgb_to_linear(color.rgb), 1); o.height = max(foot.z + q.z - I.k.w, 0); o.k = I.k.xy; return o;
 }

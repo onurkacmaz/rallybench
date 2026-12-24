@@ -5,7 +5,7 @@ import { Car } from '../src/physics/car.ts';
 import { Driver, newInput } from '../src/physics/driver.ts';
 import { Drifter, driftCar } from '../src/physics/drift.ts';
 import { CARS } from '../src/cars.ts';
-import { PLACE_IDS } from '../src/places.ts';
+import { PLACE_IDS, PLACES } from '../src/places.ts';
 import { physicsFor, WEATHERS } from '../src/weather.ts';
 import { fingerprint } from '../src/game/record.ts';
 import { Game } from '../src/game/game.ts';
@@ -34,7 +34,7 @@ function person(T, p, dir, { ahead = .75, late = .2, R = 160 } = {}) {
     stuck = V < 1.5 ? stuck + 1 / 60 : 0; if (stuck > 1.5 || Math.abs(c.d) > 22) { resets++; start(c.s); stuck = 0; } if (dir > 0 ? c.s > 1540 : c.s < 60) break;
   } return { done: dir > 0 ? c.s > 1540 : c.s < 60, t: n / 60, slide: slide / n, off: off / n, resets, spins };
 }
-if (on('roads')) for (const place of PLACE_IDS) { const T = await loadTrack(place === 'trollvei' ? '' : place), rs = []; for (const car of ['varg', 'kobold']) for (const dir of [1, -1]) rs.push(person(T, driftCar(physicsFor(CARS[car].physics, WEATHERS.film)), dir)); const mean = k => rs.reduce((a, r) => a + r[k], 0) / rs.length; ok(`${place}: a player with keys drives it sideways, both ways, with two cars`, rs.every(r => r.done && r.resets + r.spins <= 2) && mean('slide') > .38 && mean('off') < .22, `${(mean('slide') * 100).toFixed(0)} % sliding, ${(mean('off') * 100).toFixed(0)} % beside the road, ${rs.map(r => `${r.t.toFixed(0)} s`).join(' ')}, put back ${rs.reduce((a, r) => a + r.resets + r.spins, 0)}`); }
+if (on('roads')) for (const place of PLACE_IDS.filter(p => !PLACES[p].city)) { const T = await loadTrack(place === 'trollvei' ? '' : place), rs = []; for (const car of ['varg', 'kobold']) for (const dir of [1, -1]) rs.push(person(T, driftCar(physicsFor(CARS[car].physics, WEATHERS.film)), dir)); const mean = k => rs.reduce((a, r) => a + r[k], 0) / rs.length; ok(`${place}: a player with keys drives it sideways, both ways, with two cars`, rs.every(r => r.done && r.resets + r.spins <= 2) && mean('slide') > .38 && mean('off') < .22, `${(mean('slide') * 100).toFixed(0)} % sliding, ${(mean('off') * 100).toFixed(0)} % beside the road, ${rs.map(r => `${r.t.toFixed(0)} s`).join(' ')}, put back ${rs.reduce((a, r) => a + r.resets + r.spins, 0)}`); }
 
 if (on('points')) {
   const S = new DriftScore(500), run = (sec, deg, v = 15, beside = false, blow = 0) => { let g = 0; for (let k = 0; k < sec * 60; k++) g += S.step(1 / 60, deg / DEG, v, beside, k ? 0 : blow); return g; }; run(1, 5); ok('straight on gives nothing', !S.now.on && S.now.total === 0); run(2, 30); const p = S.now.points; ok('a slide counts', S.now.on && Math.abs(p - 300) < 20 && S.now.factor > 1, `${p.toFixed(0)} points ×${S.now.factor.toFixed(1)}`); run(.5, 0); run(2, -30); ok('to the other side with a short pause: one drift, more factor', S.now.on && S.now.factor >= 2 && S.now.points > 580, `×${S.now.factor.toFixed(1)}`); const f = S.now.factor, all = Math.round(S.now.points * f), got = run(1.3, 0); ok('straight again: written down', got === all && S.now.total === got && S.now.record && S.now.best === got, `${got}`);

@@ -237,8 +237,8 @@ export class Track {
 
   /** Walls that come nearer than r to (x, y). */
   wallsNear(_x: number, _y: number, _r: number, out: Wall[] = []): Wall[] { out.length = 0; return out; }
-  /** Is there no wall between two places, at the height z? */
-  clear(_x0: number, _y0: number, _x1: number, _y1: number, _z: number): boolean { return true; }
+  /** How much of the way from one place to another is free of walls at the height z, 0 … 1. */
+  open(_x0: number, _y0: number, _x1: number, _y1: number, _z: number): number { return 1; }
   /** Deep water: nobody gets out of there. */
   drowned(_x: number, _y: number): boolean { return false; }
 

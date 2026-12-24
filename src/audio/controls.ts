@@ -42,7 +42,9 @@ export const EV = { shiftUp: 0, shiftDown: 1, splash: 2, bang: 3, land: 4, hit: 
 export const BEEPS = { count: 0, go: 1, split: 2, finish: 3 } as const;
 /** What the car runs into. tree = wood that sheds its rain, thin = wood that breaks away, soft = twigs, leaves and tape. */
 export const MADE = { earth: 0, wood: 1, stone: 2, metal: 3, thin: 4, tree: 5, soft: 6, road: 7 } as const; /** added to it: the roof or a pillar has been hit */ export const ROOF = 16;
-const MADE_OF: Record<string, number> = { stump: MADE.wood, log: MADE.wood, stack: MADE.wood, boulder: MADE.stone, culvert: MADE.stone, sign: MADE.metal, post: MADE.thin, pole: MADE.thin, fence: MADE.thin, board: MADE.thin, bush: MADE.soft, tape: MADE.soft };
+const MADE_OF: Record<string, number> = { stump: MADE.wood, log: MADE.wood, stack: MADE.wood, boulder: MADE.stone, culvert: MADE.stone, sign: MADE.metal, post: MADE.thin, pole: MADE.thin, fence: MADE.thin, board: MADE.thin, bush: MADE.soft, tape: MADE.soft,
+  // of the city
+  wall: MADE.stone, planter: MADE.stone, fountain: MADE.stone, statue: MADE.stone, clock: MADE.stone, car: MADE.metal, container: MADE.metal, lamp: MADE.metal, signal: MADE.metal, hydrant: MADE.metal, box: MADE.metal, mail: MADE.metal, shelter: MADE.metal, column: MADE.metal, flag: MADE.metal, wheel: MADE.metal, crane: MADE.metal, bollard: MADE.metal, bench: MADE.wood, stall: MADE.wood, name: MADE.thin, bin: MADE.thin, bikes: MADE.thin, table: MADE.thin, barrier: MADE.thin, chevron: MADE.thin };
 
 /** What a blow lands on. Without a solid it is the ground: tarmac up to 3 m from the middle of the road, soil beside it (a car on its roof has no wheel that could tell). */
 const madeOf = (e: CarEvent, d: number, solids: ArrayLike<{ type: string }> | null) => e.solid === undefined ? (Math.abs(d) < 3 ? MADE.road : MADE.earth) : MADE_OF[solids?.[e.solid]?.type ?? ''] ?? MADE.tree;

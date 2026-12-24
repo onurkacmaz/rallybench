@@ -113,7 +113,7 @@ export class Director {
   }
   /** Stands a trunk between the camera (at dx, dy from the car) and the car? */
   private behind(dx: number, dy: number, i: number): boolean {
-    const l = Math.hypot(dx, dy); if (l < 4) return false; const ux = dx / l, uy = dy / l; this.track.solidsNear(this.x[i] + dx / 2, this.y[i] + dy / 2, l / 2, this.near);
+    const l = Math.hypot(dx, dy); if (l < 4) return false; if (this.track.open(this.x[i], this.y[i], this.x[i] + dx, this.y[i] + dy, this.z[i] + 1) < 1) return true; const ux = dx / l, uy = dy / l; this.track.solidsNear(this.x[i] + dx / 2, this.y[i] + dy / 2, l / 2, this.near);
     for (const o of this.near) { if (o.kind !== 'fixed' || o.top < this.z[i] + 1) continue; const px = o.x - this.x[i], py = o.y - this.y[i], along = px * ux + py * uy; if (along > 1.6 && along < l - .5 && Math.abs(px * uy - py * ux) < o.r + .12) return true; } return false;
   }
 }

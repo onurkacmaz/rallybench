@@ -51,7 +51,7 @@ Time of a picture = `fixed + output · size² + world · (size · scale)²`. `si
 | `mb=1` | motion blur; with `film=` the drive runs up to that frame |
 | `s=300` | car standing on the road at 300 m; `cam=cockpit bonnet chase trackside free` |
 | `auto=1` | the computer drives, starts at once (with `s=` from there) |
-| `place=vidda` | `trollvei birk vidda` ([places.md](places.md)) |
+| `place=havn` | `trollvei birk vidda havn` ([places.md](places.md), [maps.md](maps.md), [city.md](city.md)) |
 | `weather=snow` | `film sunny grey storm fog night snow` ([weather.md](weather.md)) |
 | `free=1`, `drift=1` | the free drive or the [drift mode](drift.md) begins at once (with `s=` from there) |
 | `keys=ArrowUp:0-9,KeyC:4` | scripted keys, seconds after the start |

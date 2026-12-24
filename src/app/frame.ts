@@ -60,6 +60,10 @@ export interface Moment { car: CarState; events: readonly CarEvent[]; weather: W
 /** Values that win over those of the stage (tests). */
 export interface Overrides { sun?: number | null; rain?: number | null; fog?: number | null; mb?: number | null; lod?: number | null; grain?: number | null }
 
+const steps = (x: number, a: number, b: number) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+/** The city: how brightly street lamps and windows burn. All of them at night, most of them under rain, fog and snow, a few in the evening. */
+export function lightsOf(w: Weather, out: [number, number]): [number, number] { const dark = 1 - steps(w.sky, .05, .5), gloom = Math.max(w.rain, Math.min((w.fog - 1) / 4, 1), w.flakes), sun = Math.min(w.sun, 1); out[0] = Math.max(dark, .9 * gloom * (1 - .6 * sun), .4 * sun); out[1] = Math.max(dark, .5 + .35 * gloom, .65 * sun); return out; }
+
 export class FrameBuilder {
   /** how fast the world runs, less than 1 in slow motion: the shutter is then shorter too, like that of a fast camera */
   flow = 1;
@@ -73,7 +77,7 @@ export class FrameBuilder {
   build(g: Moment, st: Settings, time: number, dt: number, aspect: number, lod: number, calm = false): FrameInput {
     const i = this.input, c = g.car, w = g.weather, v = g.view, o = this.over, late = w.sunAzimuth < SECOND_SUN ? 1 : 0, S = SUNS[late], own = here().sun, az = own ? own.azimuth * RAD : w.sunAzimuth, el = own ? own.elevation * RAD : w.sunElevation, ce = Math.cos(el);
     i.time = time; i.dt = dt; mat4.copy(i.camera as Mat4, v.matrix); lensFor(v.fov, aspect, this.lens); i.tanX = this.lens.tanX; i.tanY = this.lens.tanY;
-    i.sun = o.sun ?? w.sun; i.late = late; i.sunDir[0] = Math.sin(az) * ce; i.sunDir[1] = Math.cos(az) * ce; i.sunDir[2] = Math.sin(el); i.sunColor[0] = S[0]; i.sunColor[1] = S[1]; i.sunColor[2] = S[2]; i.haze = Math.round((HAZE[0] + (HAZE[1] - HAZE[0]) * Math.min(Math.max((this.track.filmAt(c.s) - HAZE_FROM) / (HAZE_TO - HAZE_FROM), 0), 1)) * 100) / 100; i.sky = w.sky; i.fog = o.fog ?? w.fog; i.rain = o.rain ?? w.rain; i.wet = w.wet; i.flakes = w.flakes; i.cover = w.cover; i.damp = w.damp; i.mist = here().folder ? LOW_MIST : w.mist;
+    i.sun = o.sun ?? w.sun; i.late = late; i.sunDir[0] = Math.sin(az) * ce; i.sunDir[1] = Math.cos(az) * ce; i.sunDir[2] = Math.sin(el); i.sunColor[0] = S[0]; i.sunColor[1] = S[1]; i.sunColor[2] = S[2]; i.haze = Math.round((HAZE[0] + (HAZE[1] - HAZE[0]) * Math.min(Math.max((this.track.filmAt(c.s) - HAZE_FROM) / (HAZE_TO - HAZE_FROM), 0), 1)) * 100) / 100; i.sky = w.sky; i.fog = o.fog ?? w.fog; i.rain = o.rain ?? w.rain; i.wet = w.wet; i.flakes = w.flakes; i.cover = w.cover; i.damp = w.damp; i.mist = here().folder ? LOW_MIST : w.mist; if (here().city) i.town = lightsOf(w, i.town ?? [0, 0]);
     // gusts: the plants bend and tremble with the wind, in the still pictures of the film they stand still
     const gust = calm ? 0 : w.wind * Math.max(.15, .62 + .34 * drift(time * .21, 1) + .22 * drift(time * .67, 2)), turn = calm ? 0 : .35 * drift(time * .13, 3); i.wind[0] = gust * (WIND[0] * Math.cos(turn) - WIND[1] * Math.sin(turn)); i.wind[1] = gust * (WIND[0] * Math.sin(turn) + WIND[1] * Math.cos(turn));
     mat4.copy(i.car, v.car); i.speed = c.speed; i.sd[0] = c.s; i.sd[1] = c.d; i.road = this.plane.update(v.matrix, c.s);

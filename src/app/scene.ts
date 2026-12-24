@@ -8,6 +8,9 @@ import type { FrameInput } from '../render/parts';
 import { DashDisplay } from '../ui';
 import { Stream } from '../render/stream';
 import { MapTrack } from '../world/map';
+import { TownTrack } from '../world/town';
+import { Town } from '../render/town';
+import { nextFrame } from './loading';
 import type { Track } from '../world/track';
 import type { Files } from './files';
 import { FilmMoment } from './film';
@@ -34,6 +37,9 @@ const PARTS: Part[] = [
 /** What draws the same things on a map. */
 const ON_MAP: Record<string, Partial<Part>> = { ground: { load: () => import('../render/map_ground'), cls: 'MapGround' }, props: { load: () => import('../render/map_props'), cls: 'MapProps' }, sun: { load: () => import('../render/map_sun'), cls: 'MapSun' } };
 
+/** … and in the city. */
+const IN_TOWN: Record<string, Partial<Part>> = { ground: { load: () => import('../render/town'), cls: 'TownGround' }, props: { load: () => import('../render/town'), cls: 'TownThings' }, sun: ON_MAP.sun }, HOUSES: Part = { name: 'houses', title: 'Houses', load: () => import('../render/town'), cls: 'TownHouses', weight: 2 };
+
 /** Pixels of all pictures of the car, the plants and the light, for the progress. */
 const LIGHT = 370e6;
 
@@ -48,7 +54,7 @@ export class Scene {
   private stale = true; private probe: FilmMoment | null = null; private stand: StandMoment | null = null;
 
   /** the pieces of a map; null = the road of the film */
-  stream: Stream | null = null;
+  stream: Stream | null = null; /** the city */ town: Town | null = null;
 
   constructor(readonly gpu: Gpu, readonly canvas: HTMLCanvasElement, private track: Track, over: Overrides, private fixed: { w: number | null; h: number | null }) {
     this.context = canvas.getContext('webgpu')!; this.context.configure({ device: gpu.device, format: gpu.canvasFormat, alphaMode: 'opaque' }); this.R = new Renderer(gpu); this.frame = new FrameBuilder(track, over);
@@ -58,12 +64,12 @@ export class Scene {
 
   // ---------------------------------------------------------------- parts
   async load(loader: Files, loading: Loading, without: string[]) {
-    const R = this.R, d = this.gpu.device, T = this.track; if (T instanceof MapTrack) await loading.run('Map', 3, async () => { const s = this.stream = new Stream(T); await s.start(loader, await R.scatter.reach(loader)); R.useMap(s); }); const had = (n: string) => R.parts.some(p => p.name === n); if (this.track.runMeta?.shots.hero) this.probe = new FilmMoment(this.track); else if (this.stream) { this.stand = new StandMoment(this.track); }
+    const R = this.R, d = this.gpu.device, T = this.track; if (T instanceof MapTrack) await loading.run('Map', 3, async () => { const s = this.stream = new Stream(T); await s.start(loader, await R.scatter.reach(loader)); R.useMap(s); }); if (T instanceof TownTrack) await loading.run('City', 3, async () => { const t = this.town = R.town = new Town(R, T); await t.build(nextFrame); }); const had = (n: string) => R.parts.some(p => p.name === n); if (this.track.runMeta?.shots.hero) this.probe = new FilmMoment(this.track); else if (this.stream || this.town) { this.stand = new StandMoment(this.track); }
     inTurn(R.textures, d.queue, n => loading.part('Light', n / LIGHT)); await loading.run('Light', 4, () => R.load(loader)); this.canvas.width = 320; this.canvas.height = 180; R.resize({ width: 320, height: 180, scale: 1 }); this.width = this.height = this.wantW = this.wantH = 0; await this.checkCore(without);
-    for (let q of PARTS) {
+    for (let q of this.town ? [...PARTS.slice(0, 1), HOUSES, ...PARTS.slice(1)] : PARTS) {
       if (without.includes(q.name) || had(q.name)) continue;
-      if (this.stream && q.name in ON_MAP) q = { ...q, ...ON_MAP[q.name] }; await loading.run(q.title, q.weight, async () => {
-        const undo = remember(R, R.main, R.car, R.scatter); let gone = false, why = await tryOut(d, async () => { const C = (await q.load())?.[q.cls]; if (!C) { gone = true; throw new Error('no file'); } const p = new C(R, this.stream); await p.load(loader).catch((e: unknown) => { gone = /^Error: 404/.test(String(e)); throw e; }); if (typeof p.draw === 'function' && !had(q.name)) R.parts.unshift(p); this.parts.set(q.name, p); });
+      const own = this.stream ? ON_MAP : this.town ? IN_TOWN : {}; if (q.name in own) q = { ...q, ...own[q.name] }; await loading.run(q.title, q.weight, async () => {
+        const undo = remember(R, R.main, R.car, R.scatter); let gone = false, why = await tryOut(d, async () => { const C = (await q.load())?.[q.cls]; if (!C) { gone = true; throw new Error('no file'); } const p = new C(R, this.stream ?? this.town); await p.load(loader).catch((e: unknown) => { gone = /^Error: 404/.test(String(e)); throw e; }); if (typeof p.draw === 'function' && !had(q.name)) R.parts.unshift(p); this.parts.set(q.name, p); });
         why ||= await this.test(q.sun); if (!why) return; undo(); this.parts.delete(q.name); this.missing.push(q.name); if (gone) console.warn(`${q.name}: not there yet: ${brief(why)}`); else console.error(`${q.name} is broken and stays out: ${brief(why)}`);
       });
     }

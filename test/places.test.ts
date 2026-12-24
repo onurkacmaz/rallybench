@@ -1,4 +1,4 @@
-/** The places: a road without steps, ends where the world is mirrored, things to hit where they are seen, a drive of the computer and one without a clock.   node test/places.test.ts [vidda] */
+/** The old roads of the places, 1.6 km each, out of which their maps are made (the maps: maps.test.ts): a road without steps, ends where the world is mirrored, things to hit where they are seen, a drive of the computer and one without a clock.   node test/places.test.ts [vidda] */
 // @ts-nocheck – runs in Node, and the project does without the types of Node
 import fs from 'node:fs';
 import { loadTrack } from './physics.lib.ts';
@@ -15,7 +15,7 @@ import { DEFAULT_SETTINGS } from '../src/types.ts';
 
 let bad = 0; const ok = (name, good, note = '') => { if (!good) bad++; console.log(good ? 'ok   ' : 'WRONG', name, note); };
 const film = await loadTrack(), boards = [fingerprint(film)]; ok('the road of the film keeps its number', boards[0] === 28227);
-for (const id of PLACE_IDS.filter(p => PLACES[p].folder && (!process.argv[2] || process.argv[2] === p))) {
+for (const id of PLACE_IDS.filter(p => PLACES[p].folder && !PLACES[p].city && (!process.argv[2] || process.argv[2] === p))) {
   console.log('\n' + PLACES[id].name); const dir = new URL(`../public/assets/${PLACES[id].folder}/`, import.meta.url); ok('all files are there', ['track.pack', 'road.pack', 'land.pack', 'scatter.pack', 'props.pack', 'light.pack', 'ground_light.avif'].every(f => fs.existsSync(new URL(f, dir))));
   const T = await loadTrack(id), n = fingerprint(T); ok('a table of times of its own', !boards.includes(n) && T.meta.place === id && sheetOf('varg', 'film', id) === `varg.${id}`, n); boards.push(n);
   { let kink = 0, step = 0, slope = 0, wide = 9, at = 0; for (let s = 1; s < 1603; s += .5) { const a = T.sample(s - .5), b = T.sample(s), c = T.sample(s + .5), t = Math.abs(Math.atan2(Math.sin(c.heading - 2 * b.heading + a.heading), Math.cos(c.heading - 2 * b.heading + a.heading))); kink = Math.max(kink, t); slope = Math.max(slope, Math.abs(c.z - a.z)); wide = Math.min(wide, b.edgeL + b.edgeR); for (const d of [-2, 0, 2, 6, -6, 15, -15]) { const q = Math.abs(T.height(s + .06, d) - T.height(s - .06, d)); if (q > step) { step = q; at = s; } } } ok('no kinks, no steps, wide enough', kink < .02 && step < .16 && wide > 4, `kink ${(kink * 57.3).toFixed(2)}°, step ${(step * 100).toFixed(1)} cm at ${at} m, steepest ${(slope * 100).toFixed(0)} %, narrowest ${wide.toFixed(1)} m`); }

@@ -2,7 +2,7 @@
 import type { HudState, MapView } from '../types';
 import { h } from './dom';
 
-const BONE = '#efeadd', SIGN = '#f7b71d', FAINT = 'rgba(239,234,221,.42)', PLATE = 'rgba(6,9,8,.56)', BLOCK = 'rgba(239,234,221,.13)', WATER = 'rgba(86,142,178,.42)', PARK = 'rgba(112,158,92,.30)';
+const BONE = '#efeadd', SIGN = '#f7b71d', FAINT = 'rgba(239,234,221,.42)', PLATE = 'rgba(6,9,8,.56)', BLOCK = 'rgba(239,234,221,.13)', SQUARE = '#4a463c', WATER = 'rgba(86,142,178,.42)', PARK = 'rgba(112,158,92,.30)';
 /** Metres from the car to the upper edge of the small map, slow and fast. */
 const NEAR = 190, FAR = 380;
 
@@ -16,7 +16,7 @@ export class RollMap {
   set(v: MapView) {
     this.view = v; this.roads = new Path2D(); this.wide = []; this.stage = new Path2D(); this.fills = []; const line = (p: Path2D, x: ArrayLike<number>, y: ArrayLike<number>, close = false) => { for (let i = 0; i < x.length; i++) if (i) p.lineTo(x[i], y[i]); else p.moveTo(x[i], y[i]); if (close) p.closePath(); };
     const by = new Map<number, Path2D>(); for (const r of v.roads) { let p = by.get(r.wide); if (!p) by.set(r.wide, p = new Path2D()); line(p, r.x, r.y); line(this.roads, r.x, r.y); } this.wide = [...by].map(([w, p]) => [p, w]); line(this.stage, v.stage.x, v.stage.y);
-    for (const [kind, color] of [['water', WATER], ['park', PARK], ['block', BLOCK]] as const) { const p = new Path2D(); for (const a of v.areas) if (a.kind === kind) line(p, a.x, a.y, true); this.fills.push([p, color]); }
+    for (const [kind, color] of [['water', WATER], ['park', PARK], ['block', BLOCK], ['square', SQUARE]] as const) { const p = new Path2D(); for (const a of v.areas) if (a.kind === kind) line(p, a.x, a.y, true); this.fills.push([p, color]); }
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const r of [...v.roads, v.stage]) for (let i = 0; i < r.x.length; i++) { x0 = Math.min(x0, r.x[i]); x1 = Math.max(x1, r.x[i]); y0 = Math.min(y0, r.y[i]); y1 = Math.max(y1, r.y[i]); } this.box = [x0, y0, x1, y1];
   }
   /** The large map comes and goes. */

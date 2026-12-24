@@ -8,6 +8,8 @@ import { burning, type Burning } from '../damage/parts';
 import { PLANES } from '../world/ends';
 import { CELL, type MapTrack } from '../world/map';
 import type { Stream } from './stream';
+import type { Town } from './town';
+import { townAmbient } from './town_light';
 import { DEPTH, FRAME_BYTES, HDR, SUN_BYTES, VIEW_BYTES, depthState, entry, layoutOf, MOVE } from './layouts';
 import { ViewData } from './view';
 import { Scatter, type ViewOptions } from './scatter';
@@ -42,7 +44,7 @@ export class Renderer {
   /** passes that draw into the finished, blurred picture of the world: water, smoke and dirt in the air, with motion blur and smooth edges of their own (colour only, alpha stays). front = depth of the bonnet when the camera sits in the car */
   readonly over: ((enc: GPUCommandEncoder, i: FrameInput, picture: GPUTexture, front: GPUTexture | null) => void)[] = [];
   /** a map: its pieces come from here; strips = which stretch of the old road lies in every cell */
-  stream: Stream | null = null; private strips: GPUTexture;
+  stream: Stream | null = null; private strips: GPUTexture; /** the city, when it is this place */ town: Town | null = null;
   /** group 1 of the ground shaders */
   readonly aroundLayout: GPUBindGroupLayout; readonly aroundNone: GPUBindGroup;
 
@@ -68,7 +70,7 @@ export class Renderer {
   /** Draws a map from now on. Before load(). */
   useMap(s: Stream) { const T = s.track, W = 1024, rows = Math.ceil(T.cells / W) * 2; this.stream = this.scatter.stream = s; this.strips.destroy(); this.strips = this.gpu.device.createTexture({ size: [W, rows], format: 'rgba32float', usage: 6, label: 'strips' }); this.gpu.queue.writeTexture({ texture: this.strips }, stripTable(T, W, rows) as BufferSource, { bytesPerRow: W * 16 }, [W, rows]); }
 
-  async load(loader: Loader) { this.film = await FilmPost.create(this.gpu.device, loader.base, this.gpu.canvasFormat).catch(e => { console.warn('no film look:', String(e)); return null; }); this.ambient = await loadAmbient(this.gpu, loader, this.textures, this.stream?.open); this.bindFrame(); await Promise.all([this.scatter.load(loader, this.textures).catch(e => console.warn('no plants yet:', String(e))), this.car.load(loader)]); }
+  async load(loader: Loader) { this.film = await FilmPost.create(this.gpu.device, loader.base, this.gpu.canvasFormat).catch(e => { console.warn('no film look:', String(e)); return null; }); this.ambient = await (this.town ? townAmbient(this.gpu, loader, this.town.track.town.light, this.town.light) : loadAmbient(this.gpu, loader, this.textures, this.stream?.open)); this.bindFrame(); await Promise.all([this.scatter.load(loader, this.textures).catch(e => console.warn('no plants yet:', String(e))), this.car.load(loader)]); }
   bindFrame() {
     const a = this.ambient, v = (t: GPUTexture, dimension?: GPUTextureViewDimension) => t.createView(dimension ? { dimension } : {});
     const make = (wood: GPUTexture) => this.gpu.device.createBindGroup({ layout: this.frameLayout, label: 'frame', entries: [{ binding: 0, resource: { buffer: this.frameBuf } }, { binding: 1, resource: { buffer: this.viewBuf, size: VIEW_BYTES } }, { binding: 2, resource: this.samplers[0] }, { binding: 3, resource: this.samplers[1] }, { binding: 4, resource: this.samplers[2] }, { binding: 5, resource: v(this.noise) }, { binding: 6, resource: v(this.sunMap, '2d-array') }, { binding: 7, resource: { buffer: this.sunBuf } }, { binding: 8, resource: v(this.sunBaked.volume, '3d') }, { binding: 9, resource: v(this.sunBaked.ground) }, { binding: 15, resource: v(this.sunBaked.height) }, { binding: 10, resource: { buffer: a.params } }, { binding: 11, resource: v(a.volume) }, { binding: 12, resource: v(a.open) }, { binding: 13, resource: v(a.sky) }, { binding: 14, resource: v(a.ground) }, { binding: 16, resource: v(this.strips) }, { binding: 17, resource: v(wood, '2d-array') }] }); this.group = make(this.woodMap); this.bare = this.woodMap === this.noWood ? this.group : make(this.noWood);

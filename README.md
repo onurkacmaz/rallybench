@@ -39,7 +39,7 @@ VARG, HOSHI, KOBOLD, KESTREL, NORDLYS and all other brands on the cars, the name
 
 *Pictures of the running game, nothing is retouched.*
 
-Three roads (spruce forest, birch wood, high moor), three cars, seven weathers from evening sun to snow. *Drift* sets the car up to go sideways and counts points: hold the gas and the key into the bend, pull the handbrake to throw the tail out anywhere. *Free drive* in the menu is the same road without clock, finish and penalties: both ways, and as far beside it as the trees let you. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name and to follow the author on X: a plain link, nothing is checked.
+Four places (spruce forest, birch wood, high moor, and a harbour city full of lights and signs), three cars, seven weathers from evening sun to snow. A stage is 16 to 17 km long: ten minutes for somebody who is quick. *Drift* sets the car up to go sideways and counts points: hold the gas and the key into the bend, pull the handbrake to throw the tail out anywhere. *Free drive* in the menu is the whole map without clock, finish and penalties: roads that run into each other and never end, in the city every street. `M` shows the map. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name and to follow the author on X: a plain link, nothing is checked.
 
 ## What you need
 

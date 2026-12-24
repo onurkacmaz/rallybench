@@ -26,7 +26,10 @@ const HZ = 240, PER = 4, G = 9.81;                                         // st
 interface Body { mid: number; corners: [number, number][]; thick?: number; air: number }
 const BODY: Record<string, Body> = {
   post: { mid: .5, corners: [[-1, -.05], [1, -.05], [-1, 1], [1, 1]], thick: .0175, air: .035 }, board: { mid: .68, corners: [[-.65, -.12], [.65, -.12], [-1, .61], [1, .61], [-1, 1], [1, 1]], thick: .01, air: .045 },
-  sign: { mid: .68, corners: [[0, -.06], [-1, .735], [1, .735], [-.5, 1.02], [.5, 1.02]], thick: .03, air: .022 }, pole: { mid: .5, corners: [[0, -.06], [0, 1]], air: .05 }, fence: { mid: .5, corners: [[0, -.09], [0, 1]], air: .018 }, tape: { mid: .5, corners: [[0, -.08], [0, 1]], air: .05 },
+  sign: { mid: .68, corners: [[0, -.06], [-1, .735], [1, .735], [-.5, 1.02], [.5, 1.02]], thick: .03, air: .022 },
+  // of the city: heavy boxes that tumble, a board on two legs
+  bin: { mid: .45, corners: [[-1, 0], [1, 0], [-1, 1], [1, 1]], thick: .2, air: .02 }, box: { mid: .45, corners: [[-1, 0], [1, 0], [-1, 1], [1, 1]], thick: .2, air: .008 }, bench: { mid: .5, corners: [[-1, 0], [1, 0], [-1, 1], [1, 1]], thick: .16, air: .012 }, mail: { mid: .6, corners: [[-1, 0], [1, 0], [-1, 1], [1, 1]], thick: .15, air: .012 }, bikes: { mid: .5, corners: [[-1, 0], [1, 0], [-1, 1], [1, 1]], thick: .1, air: .02 }, table: { mid: .4, corners: [[-1, 0], [1, 0], [-1, .3], [1, .3], [0, 1]], thick: .1, air: .03 }, stall: { mid: .5, corners: [[-1, 0], [1, 0], [-1, 1], [1, 1]], thick: .3, air: .02 }, barrier: { mid: .4, corners: [[-1, 0], [1, 0], [-1, 1], [1, 1]], thick: .16, air: .014 }, hydrant: { mid: .5, corners: [[-1, 0], [1, 0], [0, 1]], thick: .1, air: .006 }, bollard: { mid: .5, corners: [[-1, 0], [1, 0], [0, 1]], thick: .1, air: .006 }, chevron: { mid: .6, corners: [[-1, 0], [1, 0], [-1, 1], [1, 1]], thick: .03, air: .04 },
+  pole: { mid: .5, corners: [[0, -.06], [0, 1]], air: .05 }, fence: { mid: .5, corners: [[0, -.09], [0, 1]], air: .018 }, tape: { mid: .5, corners: [[0, -.08], [0, 1]], air: .05 },
 };
 /** Car seen from the side: place along it and height of its upper edge, from the nose to the tail. */
 const HULL = [[2.02, .60], [1.86, .72], [.85, .97], [.15, 1.40], [-1.1, 1.42], [-1.6, 1.06], [-1.95, .95]], WIDE = .86;
@@ -143,7 +146,7 @@ export class Props implements WorldPart {
   reset() { this.pieces.forEach((p, i) => { if (this.poses[i * ROW + 3]) this.setPiece(p.solid, null); }); this.thrown.clear(); this.loose.clear(); this.fresh = true; this.wound = false; this.clock = 0; this.last = NaN; }
 
   /** Hits of this picture, and everything that flies one step on. */
-  private fly(i: FrameInput) {
+  protected fly(i: FrameInput) {
     const c = i.state; if (!c) return; let d = this.last === this.last ? c.t - this.last : 0; const way = len(c.x - this.lx, c.y - this.ly), was = this.clock;
     // the clock of the car starts again when it is put back on the road: ours goes on, unless this is another run
     if (Math.abs(d) > .5) { if (way > 60 || (d < 0 && c.s < 12)) { this.reset(); d = 0; } else d = Math.sign(-d) * i.dt; } else if (d < -1e-4 || d > 2.5 * i.dt + .002) this.wound = true; if (this.last !== this.last) this.clock = c.t; this.last = c.t; this.lx = c.x; this.ly = c.y; this.clock += d; const now = this.clock;

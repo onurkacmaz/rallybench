@@ -1,5 +1,6 @@
 /** Everything that lies on the picture during the drive. update() only moves things and switches classes; texts change a few times per corner. */
 import type { HudState } from '../types';
+import { here, type PlaceId } from '../places';
 import { ledsOn } from './dash';
 import { Counter, Digits } from './digits';
 import { StartClock } from './clock';
@@ -11,6 +12,8 @@ import { RollMap } from './roll';
 import { hint } from './widgets';
 
 const DARK = 10, REV0 = 2000, REV1 = 5200;                                                              // rev bar: 10 plain segments up to the first shift light, then the 10 lights of the dash
+/** Why one may not go on there. */
+const EDGE: Record<PlaceId, string> = { trollvei: 'The wood is too dense here', birk: 'The wood is too dense here', vidda: 'Only bog as far as one can see', havn: 'The water is deep here' };
 const MAP = 250, WARN = 150;                                                                            // width of the map in 1/100 rem; a pace note's bar is full at this distance in metres
 /** The keys that a new driver has to know. */
 export const driveHints = () => [hint('↑', 'throttle', 'RT'), hint('↓', 'brake', 'LT'), hint('← →', 'steer', 'Stick'), hint('Space', 'handbrake', 'A'), hint('R', 'back to the road', 'Y')];
@@ -64,7 +67,7 @@ export class Hud {
 
   /** rate = speed of the replay: less than 1 in slow motion, 0 while it is held, ±4 while it is wound */
   update(s: HudState, rate = 1) {
-    const drive = s.phase === 'drive', go = s.phase === 'countdown', end = s.phase === 'finish', free = !!s.free, tell = drive && free ? s.tell : null; this.free.set(free); const dark = drive && free ? Math.round((s.dip ?? 0) * 50) / 50 : 0; if (dark !== this.dark) { this.dark = dark; this.dip.style.opacity = String(dark); }
+    const drive = s.phase === 'drive', go = s.phase === 'countdown', end = s.phase === 'finish', free = !!s.free, tell = drive && free ? s.tell : null; this.free.set(free); const dark = Math.round((s.dip ?? 0) * 50) / 50; if (dark !== this.dark) { this.dark = dark; this.dip.style.opacity = String(dark); }
     if (s.phase === 'replay') { const on = performance.now() - this.touched < 5000; this.rOn.set(on); if (on) { this.rTime.set(clock(s.time, 1, true)); this.rRate.set(!rate ? 'Held' : Math.abs(rate) > 1 ? `${rate < 0 ? '−' : ''}${Math.round(Math.abs(rate))}×` : rate < .9 ? 'Slow motion' : ''); } return; } this.rOn.set(false);
     if (s.time < this.before) this.lineEnd = this.backEnd = -1; this.before = s.time;                     // a new run
     // start: the clock says GO for another second, the first pace note takes its place
@@ -92,7 +95,7 @@ export class Hud {
     this.slides(s.drift, drive); this.togo.set(distance(s.toGo, this.units));
     // alarm
     if (s.offRoad && drive) { if (this.offSince < 0) this.offSince = s.time; } else this.offSince = -1;
-    const lost = this.offSince >= 0 && s.time - this.offSince > 2.5, back = s.time < this.backEnd; this.aOn.set(drive && (s.wrongWay || lost || back || !!tell || !!s.dead)); const key = this.pad ? 'Y' : 'R'; if (drive && s.dead) { this.aText.set('Engine off'); this.aHelp.set(`${this.pad ? 'Press the left stick' : 'T'} ${this.pad ? 'to start' : 'starts'} it`); } else if (tell === 'stuck') { this.aText.set('Stuck'); this.aHelp.set(`${key} puts you back on the road`); } else if (tell === 'edge') { this.aText.set('No way through'); this.aHelp.set('The wood is too dense here'); } else if (drive && s.wrongWay) { this.aText.set('Wrong way'); this.aHelp.set(`Turn round, or press ${key} to be put back (+5 s)`); } else if (lost) { this.aText.set('Off the road'); this.aHelp.set(`${key} puts you back (+5 s)`); } else if (back) { this.aText.set('Back on the road'); this.aHelp.set(`+${this.more.toFixed(0)} s`); }
+    const lost = this.offSince >= 0 && s.time - this.offSince > 2.5, back = s.time < this.backEnd; this.aOn.set(drive && (s.wrongWay || lost || back || !!tell || !!s.dead)); const key = this.pad ? 'Y' : 'R'; if (drive && s.dead) { this.aText.set('Engine off'); this.aHelp.set(`${this.pad ? 'Press the left stick' : 'T'} ${this.pad ? 'to start' : 'starts'} it`); } else if (tell === 'stuck') { this.aText.set('Stuck'); this.aHelp.set(`${key} puts you back on the road`); } else if (tell === 'edge') { this.aText.set('No way through'); this.aHelp.set(EDGE[here().id]); } else if (drive && s.wrongWay) { this.aText.set('Wrong way'); this.aHelp.set(`Turn round, or press ${key} to be put back (+5 s)`); } else if (lost) { this.aText.set('Off the road'); this.aHelp.set(`${key} puts you back (+5 s)`); } else if (back) { this.aText.set('Back on the road'); this.aHelp.set(`+${this.more.toFixed(0)} s`); }
   }
 
   /** Angle, points and factor while the car slides; what came of it for a moment afterwards; the sum at the top left, where the clock is otherwise. */

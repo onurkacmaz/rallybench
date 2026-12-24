@@ -14,6 +14,7 @@ import { Game } from '../game/game';
 import { fingerprint } from '../game/record';
 import { UI, chosen, loadSettings, saveSettings } from '../ui';
 import { MapTrack } from '../world/map';
+import { TownTrack } from '../world/town';
 import { Track } from '../world/track';
 import { Files } from './files';
 import { FilmMoment } from './film';
@@ -57,7 +58,7 @@ export class App {
 
   private async load() {
     const p = this.p, loading = new Loading((x, step, detail) => this.ui?.loading(x, step, detail), () => this.files.note, () => this.files.online); this.times = loading.times; if (!navigator.gpu) throw new Unsupported('This browser has no WebGPU.'); const gpu = this.gpu = await initGpu(r => this.lost(r)), loader = this.files; loader.onProgress = loading.arrived; const spec = carOf(p.film !== null ? 'varg' : this.settings.car); loader.car = spec.own ? spec.folder : ''; await loader.init();
-    const track = this.track = await loading.run('Stage', 2, async () => { const map = p.film === null ? here().map : null, [a, b] = await Promise.all([loader.pack('stage/track.pack'), loader.pack(map ? `${map}/map.pack` : 'stage/run.pack')]), T = map ? await MapTrack.of(a, b) : await Track.from(a, b); this.ui?.setTrack(T.line()); return T; }); if (this.ui) this.ui.board = () => fingerprint(track, this.game?.physics ?? physicsFor(spec.physics, weatherOf(this.settings.weather)));
+    const track = this.track = await loading.run('Stage', 2, async () => { const map = p.film === null ? here().map : null, load = async (): Promise<Track> => { if (map && here().city) return TownTrack.of(await loader.pack(`${map}/town.pack`)); const [a, b] = await Promise.all([loader.pack('stage/track.pack'), loader.pack(map ? `${map}/map.pack` : 'stage/run.pack')]); return map ? MapTrack.of(a, b) : Track.from(a, b); }, T = await load(); this.ui?.setTrack(T.line()); return T; }); if (this.ui) this.ui.board = () => fingerprint(track, this.game?.physics ?? physicsFor(spec.physics, weatherOf(this.settings.weather)));
     const S = this.scene = new Scene(gpu, this.canvas, track, p, { w: p.w, h: p.h }); S.R.car.begin(spec); if (p.car && !(p.car in CARS)) S.R.car.car.folder = p.car; this.stats = new Stats(S.R, this.pace); this.hooks();
     await Promise.all([S.load(loader, loading, p.no), p.audio ? loading.tryRun('Sound', 1, () => this.sound.load(loader)) : null]);
     if (p.film !== null) { this.film = new FilmMoment(track, p.shot); await this.settleSize(); return; }
@@ -69,6 +70,8 @@ export class App {
     const G = this.game!, S = this.scene, st = this.settings; await this.settleSize(); const places: [number, Settings['quality'] | null, typeof G.camera][] = this.p.test ? [[Math.max(this.p.s ?? 20, 11), null, 'cockpit']] : [[20, null, 'cockpit'], [520, null, 'cockpit'], [560, null, 'chase'], [900, null, 'trackside'], [1200, null, 'cockpit'], [1200, null, 'trackside'], [60, null, 'trackside']];
     let n = 0; const steps = places.length + 4; for (const [s, , cam] of places) { tell(n++ / steps); G.demo(s); G.camera = cam; for (let k = 0; k < 3; k++) { G.update(1 / 60); this.time += 1 / 60; S.fit(st.maxPixels, this.first, this.pace.scale, performance.now()); S.draw(G, G.hud, st, this.time, 1 / 60); } await S.done(); await nextFrame(); if (this.dead) return; }
     await this.calibrate(() => tell(n++ / steps)); if (this.dead) return; this.choose(); this.preset(); G.camera = this.p.cam ?? 'cockpit'; G.toMenu(); S.restart(G);
+    // on a map: until everything around the start has arrived
+    const near = S.stream; if (near) for (const t0 = performance.now(); !this.dead && near.done(240) < .985 && performance.now() - t0 < 20e3;) { near.update(G.view.matrix[12], G.view.matrix[13], performance.now()); tell(Math.min(.99, .9 + .09 * near.done(240))); await new Promise(r => setTimeout(r, 40)); }
     // the pictures in the size that was chosen
     for (let k = 0; k < 3; k++) { G.update(1 / 60); this.time += 1 / 60; S.fit(st.maxPixels, this.pace.size, this.pace.scale, performance.now()); S.draw(G, G.hud, this.settings, this.time, 1 / 60); await S.done(); }
   }
@@ -127,13 +130,17 @@ export class App {
 
   private drawGame(now: number) {
     const G = this.game!, S = this.scene, p = this.p, t0 = performance.now(), real = this.last ? now - this.last : 1000 / 60; this.last = now; const dt = p.step ? 1 / p.step : Math.min(this.pace.smooth(real), 100) / 1000; this.since += dt; this.robot?.update(this.since);
-    G.input.enabled = !this.ui?.modal; const hudKey = G.input.actions; G.update(dt); if (hudKey.has('hud')) this.toggleHud(); const h: HudState = G.hud; if (h.phase !== this.phase) this.enter(h.phase); this.ui?.update(h, G.playRate); if (p.audio) this.sound.update(G, h, dt, G.flow === 0, S.wiperPhase); this.mouse(dt);
+    G.input.enabled = !this.ui?.modal; const hudKey = G.input.actions; G.update(dt); if (hudKey.has('hud')) this.toggleHud(); const h: HudState = G.hud; this.wait(h, dt); if (h.phase !== this.phase) this.enter(h.phase); this.ui?.update(h, G.playRate); if (p.audio) this.sound.update(G, h, dt, G.flow === 0, S.wiperPhase); this.mouse(dt);
     const sized = S.fit(this.settings.maxPixels, this.pace.size, this.pace.scale, now); if (sized) this.settle = SETTLE;
     // in the pause the picture stays as it is; it is drawn again only when something has changed
     const paused = h.phase === 'pause'; if (paused && this.settle <= 0) { this.lastDraw = 0; if (p.stats) this.stats.show(now); return; } if (paused) this.settle--; const step = paused ? 0 : dt * G.flow; this.time += step; S.frame.flow = G.flow;
     G.open = S.draw(this.moment(G), h, this.settings, this.time, step).tanY; this.sent(); const cpu = performance.now() - t0, ms = this.lastDraw ? now - this.lastDraw : real; this.lastDraw = now; const T = S.R.timer.ms, gpu = T['(gpu)'] ?? 0; this.stats.add(ms, cpu, gpu, G.car.s);
     if (!paused) { this.pace.step(gpu, ms, now, h.phase === 'menu' || h.phase === 'finish' || h.phase === 'countdown' || G.view.cut, h.phase === 'replay' ? 'replay' : G.view.mode === 'cockpit' || G.view.mode === 'driver' ? 'seat' : 'outside'); if (this.pace.relearn()) this.finer(); this.slow(ms); } if (p.stats) this.stats.show(now, `${h.phase} s ${G.car.s.toFixed(1)}  d ${G.car.d.toFixed(2)}  ${(G.car.speed * 3.6).toFixed(0)} km/h`); if (++this.pictures === p.frames) this.ready();
   }
+
+  /** The car was put somewhere else and the world is not there yet: dark for a moment. */
+  private veil = 0;
+  private wait(h: HudState, dt: number) { const s = this.scene.stream; if (!s) return; this.veil = s.done(64) < .8 ? 1 : Math.max(0, this.veil - dt * 2.6); h.dip = h.free ? Math.max(h.dip ?? 0, this.veil) : this.veil; }
 
   /** ?out=200&dist=6&up=1.6: another camera, degrees around the car (0 = in front of it) */
   private moment(g: Moment): Moment {

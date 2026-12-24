@@ -10,7 +10,7 @@ Stack: TypeScript + WebGPU (WGSL), no engine, no framework. Vite for development
 * Metres, seconds, radians. World: X east, Y north, Z up. Heading / yaw: 0 = +Y, clockwise positive (to the right).
 * Car space: X right, Y forward, Z up, origin on the ground midway between the axles (`hardpoints.py` of the film). Left-hand drive: driver at x < 0.
 * `body_matrix = T(x, y, zb) · Rz(-yaw) · Rx(pitch) · Ry(roll)`; right turn, right side, nose up, roll to the right are positive.
-* Stage coordinates: `s` = metres along the centre line (0 … 1604), `d` = metres to the right of it. Everything beside the road was laid out in (s, d).
+* Stage coordinates: `s` = metres along the centre line (0 … 1604 on the road of the film, 0 … 17,000 on the ring of a map, more on the roads across, see [maps.md](maps.md)), `d` = metres to the right of it. Everything beside the road was laid out in (s, d).
 * Colours are linear Rec.709 in shaders. Colour textures are stored sRGB encoded, data textures linear. Light is in the units of the film (sky of the film = 1 × its HDRI × 0.62).
 * Matrices in TypeScript are column-major `Float32Array`/`Float64Array` (WGSL order). Reversed depth: near = 1, far = 0, `depth32float`, compare `greater`.
 * Positions in shaders are relative to the camera ("rel" = world − camera) so that nothing trembles 1 km away from the origin.
