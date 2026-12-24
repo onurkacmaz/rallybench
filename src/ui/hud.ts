@@ -16,7 +16,7 @@ const DARK = 10, REV0 = 2000, REV1 = 5200;                                      
 const EDGE: Record<PlaceId, string> = { trollvei: 'The wood is too dense here', birk: 'The wood is too dense here', vidda: 'Only bog as far as one can see', havn: 'The water is deep here' };
 const MAP = 250, WARN = 150;                                                                            // width of the map in 1/100 rem; a pace note's bar is full at this distance in metres
 /** The keys that a new driver has to know. */
-export const driveHints = () => [hint('↑', 'throttle', 'RT'), hint('↓', 'brake', 'LT'), hint('← →', 'steer', 'Stick'), hint('Space', 'handbrake', 'A'), hint('R', 'back to the road', 'Y')];
+export const driveHints = () => [hint('↑', 'throttle', 'RT'), hint('↓', 'brake', 'LT'), hint('← →', 'steer', 'Stick'), hint('Space', 'handbrake, slide', 'A'), hint('R', 'back to the road', 'Y')];
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export class Hud {

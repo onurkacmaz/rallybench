@@ -95,6 +95,7 @@ export class TownTrack extends NetTrack {
   }
   /** Is this the sea or the river? */
   override drowned(x: number, y: number) { return this.zone(x, y) === 15; }
+  override paved(x: number, y: number, near = NaN): boolean { return this.all ? this.kerb(x, y) < -.4 : super.paved(x, y, near); }
 
   override sample(s: number, out: CentrePoint = centrePoint()): CentrePoint {
     const r = this.roadOf(s); this.find1(r, s); const i = this.i, j = i + 1, u = this.u, w = 1 - u, h = this.ph[i] * w + this.ph[j] * u; out.s = s; out.x = this.px[i] * w + this.px[j] * u; out.y = this.py[i] * w + this.py[j] * u; out.z = this.pz[i] * w + this.pz[j] * u; out.heading = h; out.curvature = this.pk[i] * w + this.pk[j] * u; out.bank = 0; out.lineD = this.pl[i] * w + this.pl[j] * u; out.lineV = 28; out.slope = (this.pz[j] - this.pz[i]) / DS; out.open = .5;

@@ -9,8 +9,8 @@ const KEYS: Record<string, Action> = { Escape: 'pause', KeyP: 'pause', KeyC: 'ca
 const EAT = new Set(['Tab', 'Slash', 'Quote']);
 /** Standard mapping: left stick steers, RT throttle, LT brake, A handbrake, B look back, X camera, Y back to the road, RB / LB gears, View restart, Menu pause; left stick pressed: engine, directions up: lamps, down: flash. */
 const PAD: Record<number, Action> = { 5: 'shiftUp', 4: 'shiftDown', 2: 'camera', 3: 'reset', 8: 'restart', 9: 'pause', 10: 'engine', 12: 'lights' };
-/** The keys for driving */
-const HOLD = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD']), SIDE: Record<string, number> = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
+/** The keys for driving. X is a second handbrake: many keyboards do not notice the space bar while two arrows are held */
+const HOLD = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyX', 'KeyW', 'KeyA', 'KeyS', 'KeyD']), SIDE: Record<string, number> = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
 
 export class Input {
   readonly drive: DriveInput = newInput();
@@ -50,7 +50,7 @@ export class Input {
   /** Once per frame, before the physics. */
   poll(dt: number) {
     const o = this.drive, L = this.look; this.actions.clear(); for (const a of this.queue) this.actions.add(a); this.queue.length = 0; this.analogSteer = this.analogPedals = false;
-    let steer = this.enabled ? this.side() : 0, gas = this.enabled && this.has('ArrowUp', 'KeyW') ? 1 : 0, brake = this.enabled && this.has('ArrowDown', 'KeyS') ? 1 : 0, hand = this.enabled && this.has('Space') ? 1 : 0, lx = (this.has('KeyL') ? 1 : 0) - (this.has('KeyJ') ? 1 : 0), ly = (this.has('KeyI') ? 1 : 0) - (this.has('KeyK') ? 1 : 0), back = this.has('KeyV', 'KeyB'), flash = this.enabled && this.has('KeyY'); this.fresh.clear();
+    let steer = this.enabled ? this.side() : 0, gas = this.enabled && this.has('ArrowUp', 'KeyW') ? 1 : 0, brake = this.enabled && this.has('ArrowDown', 'KeyS') ? 1 : 0, hand = this.enabled && this.has('Space', 'KeyX') ? 1 : 0, lx = (this.has('KeyL') ? 1 : 0) - (this.has('KeyJ') ? 1 : 0), ly = (this.has('KeyI') ? 1 : 0) - (this.has('KeyK') ? 1 : 0), back = this.has('KeyV', 'KeyB'), flash = this.enabled && this.has('KeyY'); this.fresh.clear();
     if (this.enabled && typeof navigator !== 'undefined' && navigator.getGamepads) for (const g of navigator.getGamepads()) {
       if (!g || !g.connected) continue; const dead = (x: number, z: number) => Math.abs(x) < z ? 0 : (x - Math.sign(x) * z) / (1 - z), b = (i: number) => g.buttons[i]?.value ?? 0, x = dead(g.axes[0] ?? 0, .06), rt = dead(b(7), .03), lt = dead(b(6), .03);
       if (Math.abs(x) > Math.abs(steer)) { steer = clamp(x, -1, 1); this.analogSteer = true; } if (b(14) > .5) steer = -1; if (b(15) > .5) steer = 1; if (rt > gas) { gas = rt; this.analogPedals = true; } if (lt > brake) { brake = lt; this.analogPedals = true; } hand = Math.max(hand, b(0)); if (b(13) > .5) flash = true; const rx = dead(g.axes[2] ?? 0, .15), ry = dead(g.axes[3] ?? 0, .15); if ((rx || ry) && g.mapping === 'standard') { lx = rx; ly = -ry; } if (b(1) > .5 || b(11) > .5) back = true;

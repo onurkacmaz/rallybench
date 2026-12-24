@@ -20,7 +20,7 @@ sound(game.car, game.events); ui.update(game.hud, game.playRate);
 * On a map the roads really never end ([maps.md](maps.md)): the ring closes, and at a junction the car may turn into another road (`Track.choose()`, called after every step). It can go 62 m beside a road (`Track.wide`), in the city everywhere but into the water (`Track.drowned()`).
 * On the old road of 1.6 km, which the tests still drive, 118 m behind the finish the car comes in 118 m in front of the start, with the same speed, and the other way round (`round()`); the picture gets dark for a moment (`hud.dip`). The world is solid for 24 m on both sides. Beyond that, or after 2.5 s on its roof, the car is put back on the road, in the way in which it was going. Whoever is stuck only hears of it (`hud.tell`) and presses R.
 * `restart()` (Enter) repairs: the car is whole and stands on the road beside the place, posts and signs stand up again.
-* Steering help, the eyes of the driver and the chase camera follow the road both ways (`wayOn()` in `driver.ts`), and more than 5 m beside the middle nothing pulls the car back. `Driver.roam` is off on the stage: there the steps of the physics stay the same bit by bit, and with them the fingerprint and all records. `node test/free.test.ts`.
+* Steering help, the eyes of the driver and the chase camera follow the road both ways (`wayOn()` in `driver.ts`), and more than 5 m beside the middle nothing pulls the car back. `Driver.roam` is off on the stage. `node test/free.test.ts`.
 
 ## Files
 
@@ -43,15 +43,15 @@ sound(game.car, game.events); ui.update(game.hud, game.playRate);
 
 A key is not an angle of the wheels. The front wheels point by themselves where the front axle really goes (as castor does it in a car); the key adds the slip that gives the wanted share of the side force. So the car turns in as hard as the ground allows at any speed, and the tail is free to come round to about 25°.
 
-**Into a slide:** foot off the throttle and a key, a stab of the brake and a key (a brake that stays down for longer than .3 s keeps the car straight), a flick to the other side first, or the handbrake (it opens the clutch, the rear wheels stop at once, the engine keeps its revs). **Out of it:** let the key go or press the other one. The rear tyres push the tail back by themselves, so hard that the car would swing over to the other side; the front axle holds against that (`HANDS.hold`, `back`), and the tail stands still when it is in line.
+**Into a slide:** foot off the throttle and a key, a stab of the brake and a key (a brake that stays down for longer than .3 s keeps the car straight), a flick to the other side first, or the handbrake (it opens the clutch, the rear wheels stop at once, the engine keeps its revs). Handbrake and key begin a slide on purpose, which the car then holds as long as the gas is down ([drift.md](drift.md)). **Out of it:** let the key go or press the other one. The rear tyres push the tail back by themselves, so hard that the car would swing over to the other side; the front axle holds against that (`HANDS.hold`, `back`), and the tail stands still when it is in line.
 
 The **steering help** (0 … 1) catches a tail that comes round too far, calms the car and lets it follow the road a little while no key is pressed; it also takes away a part of the wheelspin. The brakes never lock for long, each axle has a foot of its own.
 
 | help .5, key held 1 – 1.5 s | 60 | 80 | 100 km/h |
 |---|---|---|---|
-| key and full throttle | 26° | 24° | 21° |
-| foot off, key | 13° | 19° | 20° |
-| handbrake .4 s and key | 29° | 33° | 37° |
+| key and full throttle | 26° | 24° | 24° |
+| foot off, key | 14° | 20° | 25° |
+| handbrake .4 s, then key and gas (stays as long as both are held) | 49° | 50° | 50° |
 
 `node test/feel.slides.ts` prints the whole table, `node test/feel.ts` lets simulated beginners drive the stage. **Change numbers with these two and with a real keyboard, not with lap times:** the fastest car on paper is one on rails.
 
@@ -92,7 +92,7 @@ The **steering help** (0 … 1) catches a tail that comes round too far, calms t
 * **The body moves, the car does not hop.** Soft springs, 3.9° of roll at .8 g, 2.3° of dive; deep in the travel the dampers get harder and rubber gives back only a part. After the crest it goes down once, comes up once and is quiet. **Lifting turns the car in:** the engine brakes mostly the rear axle.
 * **Ditches are left without help.** A car on its side rolls back on its wheels (`RIGHT`), slow wheels find grip in soft ground (`DIG`).
 * **The rubber bends before it slides** (relaxation over .12 m along, .32 m across). That keeps a standing car still to .1 mm without a special case, and gives the steering its weight.
-* **The film is the measure.** Mass, springs, dampers and gears are those of its simulation; the computer driver on its line has the same effective speed and accelerations (last table of the test). It drives below the limit and holds the tail by itself, so it still arrives when grip, springs or inertia are changed by a third; the film's long slide through the hairpin is only a short one with the handbrake here, holding it costs more than a second.
+* **The film is the measure.** Mass, springs and dampers are those of its simulation (engine and gears were too: 100 km/h after 4 s and the last gear after 4.5 s, too hasty for roads of 17 km; now two thirds of the torque are left and the gears are longer); the computer driver on its line has the same effective speed and accelerations (last table of the test). It drives below the limit and holds the tail by itself, so it still arrives when grip, springs or inertia are changed by a third; the film's long slide through the hairpin is only a short one with the handbrake here, holding it costs more than a second.
 * **The replay is planned before it runs.** The director goes through the tape, looks from every camera at the car and takes another one when it would be run over or when trunks are in the way for more than a fifth of the time. Tripods move a few metres along the road when a snow pole or a sign stands close to the lens, so things may be planted without looking at the cameras.
 
 ## Tests
@@ -101,7 +101,7 @@ The **steering help** (0 … 1) catches a tail that comes round too far, calms t
 
 | | |
 |---|---|
-| 0–60, 0–100 km/h; top speed; 100–0 | 2.1 s, 3.7 s; 142 km/h; 43 m on the wet road |
+| 0–60, 0–100 km/h; top speed; 100–0 | 2.8 s, 5.7 s; 170 km/h; 43 m on the wet road |
 | steady circle R 30 / 50 / 100 m | .79 / .78 / .85 g |
 | jump at 86 / 108 / 122 / 137 km/h | .04 / .40 / .52 / .60 s in the air, 1.7 / 4.0 / 6.3 / 6.1 g at the landing |
 | tree of 32 cm at 100 km/h, beside the middle by 0 / .3 / .6 / .85 m | 9 / 39 / 83 / 100 km/h four seconds later |

@@ -7,8 +7,8 @@ All names on them are invented. The menu entry *Car* changes the car while the w
 |---|---|---|---|
 | body, m: length, width, roof | 3.86, 1.82, 1.48 | 4.29, 1.79, 1.43 | 3.85, 1.82, 1.46 |
 | mass with driver, kg | 1218 | 1233 | 1248 |
-| most torque, N m | 408 | 446, flat | 498 |
-| drive at the front axle | 28 % | 40 % | 30 % |
+| most torque, N m | 229 | 246, flat | 270 |
+| drive at the front axle | 20 % | 27 % | 20 % |
 | turning mass (yaw), kg m² | 1950 | 2130 | 1790 |
 | the computer drives the stage in | 56.6 s | 56.6 s | 56.1 s |
 

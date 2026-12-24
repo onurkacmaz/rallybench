@@ -60,7 +60,7 @@ A laptop with two graphics units may give the browser the slow one. If the pictu
 | Throttle | `↑` or `W` | right trigger |
 | Brake, reverse | `↓` or `S` | left trigger |
 | Steer | `←` `→` or `A` `D` | left stick |
-| Handbrake | `Space` | A |
+| Handbrake, slide | `Space` or `X` | A |
 | Gear up, down | `E` `Q` | bumpers |
 | Back to the road (costs 5 s) | `R` | Y |
 | Engine on, off | `T` | press the left stick |
@@ -84,7 +84,7 @@ A laptop with two graphics units may give the browser the slow one. If the pictu
 
 **Water.** Drops on the windscreen run, merge, are blown up the glass by the wind and wiped away, in a simulation on the graphics card; the picture of the road breaks in them. The road mirrors the wood by its wetness, puddles carry rings, and wheels throw the water that really lies under them. → [road](docs/road.md), [spray](docs/fx.md), [mirrors](docs/probes.md)
 
-**Driving.** One rigid body, four wheels, 480 steps per second: tyre forces over the combined slip, water that lifts the tyre, turbo, three locking differentials. About 140 km/h, and 100 after four seconds. Weight and slides were tuned with rally games in mind and for fingers on a keyboard; how much the steering help catches is in *Settings*. The computer needs just under a minute for the stage. → [physics](docs/physics.md)
+**Driving.** One rigid body, four wheels, 480 steps per second: tyre forces over the combined slip, water that lifts the tyre, turbo, three locking differentials. About 170 km/h, and 100 after six seconds. Weight and slides were tuned with rally games in mind and for fingers on a keyboard; how much the steering help catches is in *Settings*. The computer needs just under a minute for the stage. → [physics](docs/physics.md)
 
 **The car is not a recording.** Five cylinders fire one after the other, gears whine, stones hit the floor: the sound is computed while you drive, on 3 % of one processor core. Only crashes are cut from recordings, 193 pieces from Freesound. → [audio](docs/audio.md), [sources](docs/sounds.md)
 

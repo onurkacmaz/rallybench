@@ -120,7 +120,7 @@ export class Cameras {
   far = false;
   /** what has shaken the car, and the time of this picture on the same clock */
   jerks: readonly Jerk[] = []; now = 0;
-  /** drift mode: the eyes follow the way of the car much farther to the side */ sideways = false;
+  /** drift mode, or a slide on purpose: the eyes follow the way of the car much farther to the side */ sideways = false;
   /** where a hit throws a camera at this moment, 1 = as far as it goes: to the right, ahead and up in the car */
   private thrown = [0, 0, 0];
   private sideNow = 0;

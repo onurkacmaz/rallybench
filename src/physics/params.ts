@@ -52,26 +52,30 @@ export const CAR = {
   soft: { mu: .60, peakX: .28, peakY: .32, shape: 1.10, roll: .120 } as GripSet,
 
   /** grip of the rear tyres against the front ones */
-  rearGrip: .94,
+  rearGrip: .92,
   /** standing water against that of the stage, and the number of the weather (src/weather.ts) */
   water: 1, climate: 0,
 
   // ---- engine: five cylinders, 2.1 litres, turbo
-  idle: 1050, limiter: 8180, engineInertia: .17,
-  /** full load at full boost, N m, every 1000 rpm from 0 */
-  torque: [0, 110, 175, 270, 372, 408, 400, 368, 318, 210],
+  idle: 1050, limiter: 8180, engineInertia: .11,
+  /** full load at full boost, N m, every 1000 rpm from 0. The engine of the film has two thirds more: 100 km/h after 4 s and the last gear after 4.5 s, too much for roads that go on for 17 km */
+  torque: [0, 90, 126, 170, 214, 229, 224, 209, 185, 126],
+  /** so much more torque while the car slides on purpose (drift.ts), else the wheels would stop spinning in the higher gears */
+  slideTorque: 1,
   /** share of the torque without boost */
-  noBoost: .50,
+  noBoost: .60,
   frictionA: 14, frictionB: .0062,
 
   // ---- drive
   /** speed at 8200 rpm in the gears 1 … 6, m/s; reverse */
-  top: [11.5, 16.5, 21.6, 27.0, 33.0, 40.0], topReverse: 10.5,
+  top: [13.0, 19.6, 26.4, 33.4, 40.8, 48.6], topReverse: 10.5,
   /** losses between crankshaft and wheels */
   efficiency: .88,
   clutchTorque: 760,
+  /** a start with the foot on the floor: revs above idle at which the clutch begins to bite, and at which it is closed */
+  launch: [700, 2600],
   /** share of the torque that goes to the front axle */
-  frontShare: .28,
+  frontShare: .20,
   /** differentials: locking torque without load, share of the axle torque added to it, and what a difference of speed adds (N m per rad/s) */
   centre: { preload: 30, ramp: .10, viscous: 9 }, front: { preload: 15, ramp: .15, viscous: 4 }, rear: { preload: 30, ramp: .30, viscous: 8 },
 

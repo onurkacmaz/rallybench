@@ -22,5 +22,9 @@ export class Plane {
   height(s: number, d: number) { return this.hill(s, d); }
   surface(s: number, d: number, o: any = {}) { o.water = o.dirt = o.soft = o.patch = 0; this.ground(s, d, o); return o; }
   solidsNear(x: number, y: number, r: number, o: any[] = []) { o.length = 0; for (const q of this.solids) if (Math.hypot(q.x - x, q.y - y) < r + q.r) o.push(q); return o; }
+  wallsNear(_x: number, _y: number, _r: number, o: any[] = []) { o.length = 0; return o; }
+  choose() { return false; }
+  drowned() { return false; }
+  paved() { return true; }
 }
 export const plane = () => new Plane() as any;

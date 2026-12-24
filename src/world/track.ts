@@ -241,6 +241,8 @@ export class Track {
   open(_x0: number, _y0: number, _x1: number, _y1: number, _z: number): number { return 1; }
   /** Deep water: nobody gets out of there. */
   drowned(_x: number, _y: number): boolean { return false; }
+  /** Is there road at this place, of the road that is driven, or of any other one when all are open? near = s of a place nearby. */
+  paved(x: number, y: number, near = NaN): boolean { const q = this.project(x, y, near, { s: 0, d: 0 }), P = this.sample(q.s, centrePoint()); return q.d > .4 - P.edgeL && q.d < P.edgeR - .4; }
 
   // ---------------------------------------------------------------- the drive of the film
   /** The film's car t seconds after the start of its run (clamped). */

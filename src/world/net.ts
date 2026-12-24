@@ -5,7 +5,7 @@
 import type { MapView } from '../types.ts';
 import { atan2, cos, sin } from '../physics/num.ts';
 import { noEnds } from './ends.ts';
-import { Track, type StagePoint, type TrackMeta } from './track.ts';
+import { Track, type StagePoint, type TrackMeta, centrePoint } from './track.ts';
 
 /** Length of a cell and distance of the samples of the centre line. */
 export const CELL = 9.6, PER = 20, DS = CELL / PER;
@@ -86,6 +86,10 @@ export abstract class NetTrack extends Track {
   // ---------------------------------------------------------------- finding the road from a place in the world
   /** The road of a sample. */
   protected whose(q: number): Road { let a = 0, b = this.roads.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (this.roads[m].at <= q) a = m; else b = m - 1; } return this.roads[a]; }
+  private paveAt: StagePoint = { s: 0, d: 0 }; private paveP = centrePoint();
+  override paved(x: number, y: number, near = NaN): boolean {
+    if (!this.all) return super.paved(x, y, near); if (this.away(x, y) > 22) return false; const s = this.nearest(x, y), q = this.paveAt; this.newton(this.roadOf(s), x, y, s, q); const P = this.sample(q.s, this.paveP); return q.d > .4 - P.edgeL && q.d < P.edgeR - .4;
+  }
   /** Metres to the nearest road, right to about ten, 1e9 = far away. */
   away(x: number, y: number): number { const u = Math.round((x - this.nx0) / COARSE), v = Math.round((y - this.ny0) / COARSE); return u < 0 || v < 0 || u >= this.nw || v >= this.nh ? 1e9 : this.dist[v * this.nw + u]; }
   protected dist!: Float32Array; protected near2!: Int32Array; private nx0 = 0; private ny0 = 0; private nw = 0; private nh = 0;

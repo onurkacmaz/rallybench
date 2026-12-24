@@ -12,7 +12,7 @@ import { loadTrack } from './physics.lib.ts';
 
 let bad = 0; const ok = (what: string, good: boolean, more: unknown = '') => { if (!good) bad++; console.log(`${good ? 'ok  ' : 'FAIL'} ${what} ${more}`); };
 const track = await loadTrack(), numbers = CAR_IDS.map(id => fingerprint(track, CARS[id].physics)), film = CARS.varg.physics;
-ok('the car of the film keeps its number', numbers[0] === 28227, numbers[0]); ok('every car has a number of its own', new Set(numbers).size === numbers.length, numbers.join(' ')); ok('an unknown car is the first one', carOf('nonsense') === CARS.varg && carOf(undefined) === CARS.varg);
+ok('the car of the film keeps its number', numbers[0] === 10907, numbers[0]); ok('every car has a number of its own', new Set(numbers).size === numbers.length, numbers.join(' ')); ok('an unknown car is the first one', carOf('nonsense') === CARS.varg && carOf(undefined) === CARS.varg);
 for (const id of CAR_IDS) {
   const C = CARS[id], p = C.physics; console.log(`\n${C.name}`); ok('stands on the axles and tyres of the first car', p.yFront === film.yFront && p.yRear === film.yRear && p.trackHalf === film.trackHalf && p.tyreR === film.tyreR && p.wheelbase === film.wheelbase);
   // the computer drives the stage
