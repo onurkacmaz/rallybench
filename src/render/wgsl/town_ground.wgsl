@@ -75,9 +75,9 @@ fn town_ground(i: TownIn) -> Ground {
 /** A lamp in a puddle comes and goes with every ripple. So the wet street stays below the brightness from which the lens throws stars (34 after the exposure of 12 to 33), only the lamps themselves have them. */
 const STREET_MOST = .9;
 @fragment fn town_fs(i: TownIn) -> @location(0) vec4f { return vec4f(no_more(town_out(shade_ground(town_ground(i), i.rel, i.rel.xy + V.cam.xy, i.pix.xy, 0)).rgb, STREET_MOST), 1); }
-/** Mean colours, for the cube around the car. */
+/** Mean colours, for the cube around the car. What is wet mirrors sky and walls by formula and never the cube itself: at flat angles nearly all light comes back, the street would mirror the street, and light would grow from picture to picture until it bursts in one colour. */
 @fragment fn town_far(i: TownIn) -> @location(0) vec4f {
-  let P = i.rel.xy + V.cam.xy; let zone = plan_zone(P); var c = vec3f(.046, .045, .044); if (i.lay == 2u || i.lay == 3u) { c = vec3f(.17, .165, .155); if (zone == 13u || zone == 9u || zone == 10u) { c = vec3f(.055, .058, .022); } } else if (i.lay == 4u) { c = vec3f(.035, .034, .017); } let n = normalize(i.normal); c = mix(c * mix(1, .6, sat(F.wet)), SNOW * .8, F.snow * .8 * step(.5, n.z)); let q = max(dot(n, normalize(-i.rel)), .03); let w = sat(F.wet) * (film_share(q, .3, .02) + .04) * (1 - F.snow) * step(.5, n.z); return town_out(c * ground_light(P, 1) * (1 - w) + shine_at(i.rel, n, n, .3, .02) * w);
+  let P = i.rel.xy + V.cam.xy; let zone = plan_zone(P); var c = vec3f(.046, .045, .044); if (i.lay == 2u || i.lay == 3u) { c = vec3f(.17, .165, .155); if (zone == 13u || zone == 9u || zone == 10u) { c = vec3f(.055, .058, .022); } } else if (i.lay == 4u) { c = vec3f(.035, .034, .017); } let n = normalize(i.normal); c = mix(c * mix(1, .6, sat(F.wet)), SNOW * .8, F.snow * .8 * step(.5, n.z)); let q = max(dot(n, normalize(-i.rel)), .03); let w = min(sat(F.wet) * (film_share(q, .3, .02) + .04), .9) * (1 - F.snow) * step(.5, n.z); let r = reflect(normalize(i.rel), n); return town_out(c * ground_light(P, 1) * (1 - w) + town_reflect(i.rel + V.cam, normalize(vec3f(r.xy, max(abs(r.z), .06))), 2) * w);
 }
 
 // ---------------------------------------------------------------- river and sea: one level plane; the ground lies over it wherever there is land
