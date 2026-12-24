@@ -29,8 +29,8 @@ export class Stream {
     const T = track, moor = T.meta.place === 'vidda'; this.reach = moor ? 820 : 440; this.far = moor ? 2600 : 900; this.cx = new Float32Array(T.cells).fill(1e9); this.cy = new Float32Array(T.cells).fill(1e9); const p = { x: 0, y: 0 };
     for (const r of T.roads) for (let c = r.cell; c < r.cell + r.cells; c++) { T.spot(T.sOf(c) + CELL / 2, 0, p); this.cx[c] = p.x; this.cy[c] = p.y; }
   }
-  /** Every kind has one part of the picture that takes its pieces. */
-  serve(kinds: Kind[], c: Consumer) { for (const k of kinds) this.who.set(k, c); }
+  /** Every kind has one part of the picture that takes its pieces. Nothing is made before that part is there: it would be handed to nobody and still count as delivered. */
+  serve(kinds: Kind[], c: Consumer) { for (const k of kinds) this.who.set(k, c); this.next(); }
 
   /** Starts the workers. far = how far away every shape of the scatter file is drawn. */
   async start(files: Files, far: number[]) {
@@ -59,12 +59,12 @@ export class Stream {
     list.sort((a, b) => a.at - b.at); this.wants = list; this.wanted = new Set(list.map(q => q.key)); for (const [key, kind] of this.there) if (!this.wanted.has(key)) { this.there.delete(key); this.who.get(kind)?.drop(key); }
   }
   private next() {
-    for (const it of this.workers) { if (it.busy >= BUSY) continue; const jobs: Job[] = []; for (const q of this.wants) { if (jobs.length >= BUSY - it.busy) break; if (this.there.has(q.key) || this.asked.has(q.key)) continue; this.asked.set(q.key, 1); jobs.push({ key: q.key, kind: q.kind, n: q.n }); } if (jobs.length) { it.busy += jobs.length; it.w.postMessage({ type: 'make', jobs }); } }
+    for (const it of this.workers) { if (it.busy >= BUSY) continue; const jobs: Job[] = []; for (const q of this.wants) { if (jobs.length >= BUSY - it.busy) break; if (this.there.has(q.key) || this.asked.has(q.key) || !this.who.has(q.kind)) continue; this.asked.set(q.key, 1); jobs.push({ key: q.key, kind: q.kind, n: q.n }); } if (jobs.length) { it.busy += jobs.length; it.w.postMessage({ type: 'make', jobs }); } }
   }
   /** Is a square of the land to be drawn as its sixteen parts? Only when all of them are there. */
   split(level: number, i: number, j: number, x: number, y: number): boolean {
     if (!level) return false; const s = TILE[level], dx = Math.max(i * s - x, x - i * s - s, 0), dy = Math.max(j * s - y, y - j * s - s, 0); if (dx * dx + dy * dy >= SPLIT[level] * SPLIT[level]) return false; for (let v = 0; v < 4; v++) for (let u = 0; u < 4; u++) if (!this.there.has(`tile ${level - 1} ${i * 4 + u} ${j * 4 + v}`)) return false; return true;
   }
   /** 0 … 1: how much of what is wanted within r metres has arrived. */
-  done(r = 1e9): number { let n = 0, k = 0; for (const q of this.wants) if (q.at < r) { n++; if (this.there.has(q.key)) k++; } return n ? k / n : 0; }
+  done(r = 1e9): number { let n = 0, k = 0; for (const q of this.wants) if (q.at < r && this.who.has(q.kind)) { n++; if (this.there.has(q.key)) k++; } return n ? k / n : 0; }
 }

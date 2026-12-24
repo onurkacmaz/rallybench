@@ -6,7 +6,7 @@ struct FullOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 @group(1) @binding(1) var faceDepth: texture_depth_2d;
 /** One face: colour with fog, alpha = 1 / distance (0 = sky). */
 @fragment fn face_finish(i: FullOut) -> @location(0) vec4f {
-  let p = vec2i(i.pos.xy); let c = textureLoad(faceColor, p, 0); let z = textureLoad(faceDepth, p, 0); if (z <= 0) { return sound(vec4f(c.rgb, 0)); }
+  let p = vec2i(i.pos.xy); var c = textureLoad(faceColor, p, 0); if (town()) { c = vec4f(no_more(sound(c).rgb, 3.0), c.a); } let z = textureLoad(faceDepth, p, 0); if (z <= 0) { return sound(vec4f(c.rgb, 0)); }
   let rel = rel_from_depth(i.uv, z); return sound(vec4f(fog_apply(c.rgb, rel, 1.0), 1 / max(length(rel), .1)));
 }
 

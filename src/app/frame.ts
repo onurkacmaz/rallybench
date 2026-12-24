@@ -84,7 +84,7 @@ export class FrameBuilder {
     // the cameras on the bonnet and at the wheel are fixed to the body too, but they see the car from outside
     i.ownEyes = v.mode === 'driver'; const inside = i.cockpit = v.mode === 'cockpit' || i.ownEyes || (v.mode === 'trackside' && v.shot === 'cabin'); i.shutter = (inside || v.mode === 'bonnet' ? SHUTTER.inside : SHUTTER.outside) * (o.mb ?? st.motionBlur) * this.flow; i.lodScale = o.lod ?? lod * Math.min(1, Math.tan(v.fov * Math.PI / 360) / .649);     // a long lens brings far plants near: finer levels for them
     i.near = v.mode === 'chase' ? .9 : undefined;     // twigs that brush the lens are cut away; car and ground are never that near
-    { const L = i.lamps!; L.head = L.aux = c.lamps * (1 + .9 * (i.town?.[0] ?? 0)); L.tail = c.tails; }      // between street lamps the beams would hardly show
+    { const L = i.lamps!; L.head = L.aux = c.lamps * (1 + .6 * (i.town?.[0] ?? 0)); L.tail = c.tails; }      // between street lamps the beams would hardly show
      i.state = c; i.events = g.events; i.damage = g.damage ?? null; i.cut = v.cut || inside !== this.inside; this.inside = inside; i.grain = o.grain ?? st.grain; i.look = inside ? INSIDE : late && i.sun > 0 ? mixLooks(OUTSIDE, LOW_SUN, i.sun, this.look) : OUTSIDE; return i;
   }
 }

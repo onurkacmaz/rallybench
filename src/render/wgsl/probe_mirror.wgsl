@@ -12,6 +12,8 @@ fn first_other(p: vec2i, last: i32, reach: i32, cover: bool) -> i32 {
   var lo = 0; var hi = 1; while (hi < reach && p.y + hi < last) { let q = vec2i(p.x, p.y + hi); if (!select(open_sky(q), covered(q), cover)) { break; } lo = hi; hi *= 2; }
   for (var k = 0; k < 7 && hi - lo > 1; k++) { let m = (lo + hi) / 2; let q = vec2i(p.x, min(p.y + m, last)); if (select(open_sky(q), covered(q), cover)) { lo = m; } else { hi = m; } } return min(p.y + hi, last);
 }
+/** The city: lamps and signs are often smaller than a pixel of the mirror and would blink from picture to picture. Mean of 3 x 3 pixels, very bright ones count less. */
+fn calm(p: vec2i, size: vec2i) -> vec3f { var s = vec3f(0); for (var y = -1; y < 2; y++) { for (var x = -1; x < 2; x++) { s += no_more(sound(textureLoad(mirrorColor, clamp(p + vec2i(x, y), vec2i(0), size - 1), 0)).rgb, 2.0) * f32((2 - abs(x)) * (2 - abs(y))); } } return s / 16; }
 /** Colour with fog; alpha = 1 / distance from the mirrored camera (0 = sky). The way through the fog starts at the plane of the road, not at the mirrored camera. */
 @fragment fn mirror_finish(i: FullOut) -> @location(0) vec4f {
   let size = vec2i(textureDimensions(mirrorColor)); var p = vec2i(i.pos.xy);
@@ -19,7 +21,7 @@ fn first_other(p: vec2i, last: i32, reach: i32, cover: bool) -> i32 {
   let last = size.y - 1; let ray = V.forward + V.right * (i.uv.x * 2 - 1) * V.tanX + V.up * (1 - i.uv.y * 2) * V.tanY; var fill = covered(p);
   if (!fill && dot(V.mirrorClip.xyz, ray) < .12 && open_sky(p)) { let q = first_other(p, last, 64, false); if (covered(vec2i(p.x, q))) { fill = true; p.y = q; } }
   if (fill) { p.y = first_other(p, last, size.y, true); }
-  let c = textureLoad(mirrorColor, p, 0); let z = textureLoad(mirrorDepth, p, 0); if (z <= 0) { return sound(vec4f(c.rgb, 0)); }
+  var c = textureLoad(mirrorColor, p, 0); if (town()) { c = vec4f(calm(p, size), c.a); } let z = textureLoad(mirrorDepth, p, 0); if (z <= 0) { return sound(vec4f(c.rgb, 0)); }
   let rel = rel_from_depth((vec2f(p) + .5) / vec2f(size), z); let n = V.mirrorClip.xyz; let below = dot(n, V.cam) + V.mirrorClip.w; let rise = dot(n, rel); let t = sat(-below / max(rise, 1e-4));
   let f = fog_between(V.cam + rel * t, V.cam + rel); return sound(vec4f(mix(c.rgb, f.sky + f.sun, f.amount), 1 / max(length(rel), .1)));
 }
