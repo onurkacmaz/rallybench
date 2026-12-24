@@ -170,7 +170,8 @@ def sides(poly):
     """Sides of a block between its corners, counter-clockwise: (points, direction)."""
     c = np.array(shapely.geometry.polygon.orient(poly.simplify(.8), 1).exterior.coords)[:-1]; d = np.roll(c, -1, 0) - c; h = np.arctan2(d[:, 1], d[:, 0]); turn = np.abs((h - np.roll(h, 1) + np.pi) % (2 * np.pi) - np.pi); k = np.nonzero(turn > .42)[0]
     if len(k) < 3: return []
-    return [np.concatenate([c[a:b + 1] if b > a else np.concatenate([c[a:], c[:b + 1]])]) for a, b in zip(k, np.roll(k, -1))]
+    s = [np.concatenate([c[a:b + 1] if b > a else np.concatenate([c[a:], c[:b + 1]])]) for a, b in zip(k, np.roll(k, -1))]; long_ = [q for q in s if LineString(q).length > 13]      # small steps, where a street gets wider, are no sides
+    return long_ if len(long_) > 2 else s
 def offset(P, w):
     d = np.diff(P, axis=0); n = unit(np.stack([-d[:, 1], d[:, 0]], 1)); m = unit(np.concatenate([n[:1], n[:-1] + n[1:], n[-1:]])); return P + m * w
 def meet(p, d, q, e): k = d[0] * e[1] - d[1] * e[0]; return (p + q) / 2 if abs(k) < .05 else p + d * (((q - p)[0] * e[1] - (q - p)[1] * e[0]) / k)
@@ -213,6 +214,21 @@ for n_, b in enumerate(blocks):
                 for a_ in range(int(w // 2.8)): pp = p0 + d * (1.6 + a_ * 2.8) + nn * 5; thing("car", *pp, np.arctan2(nn[0], nn[1]) + rng.normal(0, .03), int(rng.integers(0, 4)), int(rng.integers(0, 10)))
             first = False; t += w
 free_ = asphalt.buffer(-.25); shapely.prepare(free_); bad = [free_.intersects(Polygon(np.array(h[:8]).reshape(4, 2))) for h in houses]; houses = [h for h, x_ in zip(houses, bad) if not x_]; say(sum(bad), "houses stood in a street")
+# the yards of the harbour are full of containers, those of the works of vans and some more of them
+stand_ = shapely.STRtree([Polygon(np.array(h[:8]).reshape(4, 2)).buffer(4.5) for h in houses])
+for b in blocks:
+    if b["quarter"] not in ("port", "works"): continue
+    S_ = sides(b["sharp"]); yard = b["poly"].buffer(-9.0)
+    if yard.is_empty or len(S_) < 3: continue
+    P = max(S_, key=lambda q: LineString(q).length); d = unit(P[-1] - P[0]); nn = np.array([-d[1], d[0]]); c = np.array(b["poly"].centroid.coords[0]); port_ = b["quarter"] == "port"
+    for v_ in range(-60, 61):
+        if v_ % 7 in (5, 6): continue                                         # lanes between the rows
+        for u_ in range(-22, 23):
+            if u_ % 4 == 3: continue
+            p = c + d * (u_ * 6.5) + nn * (v_ * 2.9)
+            if rng.random() > (.80 if port_ else .30) or not yard.contains(Point(p).buffer(3.2)) or len(stand_.query(Point(p), predicate="intersects")): continue
+            if port_ or rng.random() < .4: thing("container", *p, np.arctan2(d[0], d[1]), int(rng.integers(0, 6)), int(rng.choice([1, 1, 2, 2, 3, 3, 4] if port_ else [1, 1, 2])))
+            elif v_ % 2: thing("car", *p, np.arctan2(d[0], d[1]) + (np.pi if rng.random() < .3 else 0), 3 if rng.random() < .6 else int(rng.integers(0, 3)), int(rng.integers(0, 10)))
 houses = np.array(houses, float); say(len(houses), "houses,", towers, "of them towers")
 
 # ---------------------------------------------------------------- things in the streets
