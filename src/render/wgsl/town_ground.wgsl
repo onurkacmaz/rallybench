@@ -72,8 +72,8 @@ fn town_ground(i: TownIn) -> Ground {
   if (F.snow > 0) { if (i.lay == 0u || i.lay == 1u) { snow_road(&o, vec4f(n1.x, n1.y, n2.x, n2.y), vec2f(line, 0), over, geo, h); } else if (i.lay != 3u) { snow_land(&o, vec2f(n1.x, n3.x), geo); } }
   return o;
 }
-/** A lamp in a puddle comes and goes with every ripple. So the wet street stays below the brightness from which the lens throws stars (34 after the exposure of about 12), only the lamps themselves have them. */
-const STREET_MOST = 1.4;
+/** A lamp in a puddle comes and goes with every ripple. So the wet street stays below the brightness from which the lens throws stars (34 after the exposure of 12 to 33), only the lamps themselves have them. */
+const STREET_MOST = .9;
 @fragment fn town_fs(i: TownIn) -> @location(0) vec4f { return vec4f(no_more(town_out(shade_ground(town_ground(i), i.rel, i.rel.xy + V.cam.xy, i.pix.xy, 0)).rgb, STREET_MOST), 1); }
 /** Mean colours, for the cube around the car. */
 @fragment fn town_far(i: TownIn) -> @location(0) vec4f {

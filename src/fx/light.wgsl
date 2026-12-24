@@ -4,7 +4,7 @@ fn phase(c: f32, g: f32) -> f32 { let q = 1 + g * g - 2 * g * c; return (1 - g *
 /** Where the light at p is looked up: s, d of the road, in the city the place in the world. */
 fn light_place(p: vec3f) -> vec2f { if (town()) { return p.xy; } let off = p.xy - F.carPos.xy; return F.carSD + vec2f(dot(off, X.along), dot(off, vec2f(X.along.y, -X.along.x))); }
 /** Light of the head lamps on water right in front of them. Between street lamps it stays below the brightness from which the lens flares. */
-fn lamps_on_water(e: f32) -> f32 { return select(e, min(e, 1.2), town()); }
+fn lamps_on_water(e: f32) -> f32 { return select(e, min(e, .8), town()); }
 /** Light that water in the air at p sends to the camera, for full coverage: sky and wood through it and from all sides, sun mostly from behind, tail lamps. g = how much it goes straight on. */
 fn air_light(p: vec3f, rel: vec3f, height: f32, g: f32) -> vec3f { var sun = 0.0; if (F.sun > 0) { sun = sun_visible_vertex(rel); } return air_lit(p, rel, height, g, sun); }
 fn air_lit(p: vec3f, rel: vec3f, height: f32, g: f32, sun: f32) -> vec3f {
