@@ -17,7 +17,7 @@ import shaftCode from './wgsl/shaft.wgsl?raw';
 
 type Four = [number, number, number, number];
 /** box: u0, a0, u1, a1 in metres (u = to the right of the sun, a = towards it); vol, height, ground: x, y, w, h in the textures */
-interface Box { box: Four; vol: Four; height: Four; ground?: Four }
+interface Box { box: Four; vol: Four; height: Four; ground?: Four; /** the box is cut into so many strips along u, which lie below each other: the rectangles are those of the first one; step = texels from one to the next in volume, height, ground */ strips?: number; step?: [number, number, number] }
 interface BakedSun { name: string; azimuth: number; elevation: number; dir: number[]; right: number[]; ahead: number[]; fine: Box; wide: Box; mean: Box }
 interface SunMeta { layers: number; step: number; look: number; volume: { size: [number, number, number]; file: string; columns: number }; ground: { size: [number, number]; file: string }; height: [number, number]; suns: BakedSun[] }
 
@@ -32,7 +32,7 @@ const SHRINK = `@group(0) @binding(0) var t: texture_depth_2d; ${TRIANGLE}
 @fragment fn f(o: O) -> @builtin(frag_depth) f32 { let q = vec2i(o.p.xy) * 2; return max(max(textureLoad(t, q, 0), textureLoad(t, q + vec2i(1, 0), 0)), max(textureLoad(t, q + vec2i(0, 1), 0), textureLoad(t, q + vec2i(1, 1), 0))); }`;
 
 export class Sun {
-  readonly uniform: GPUBuffer; private f = new Float32Array(64); private meta: SunMeta | null = null;
+  readonly uniform: GPUBuffer; private f = new Float32Array(68); private meta: SunMeta | null = null;
   /** number of the baked sun that belongs to the sun of this frame, -1 = none: then only the car throws a shadow */
   active = -1; /** video memory of the baked data */ bytes = 0; /** false: load() has not finished, the renderer knows nothing of this */ ready = false;
   /** Beams. strength 0 = the even haze of the film, 1 = as deep as the shadows are; steps through the air, reach in metres; most = brightest place against the film; base = softens the contrast where hardly any sun arrives; wide, fine = how much is kept of the large differences (open road, dark wood) and of the beams themselves */
@@ -40,7 +40,7 @@ export class Sun {
   private layout!: GPUBindGroupLayout; private pipes: Record<'march' | 'small' | 'mean' | 'blur' | 'done', GPURenderPipeline> | null = null; private bufs: GPUBuffer[] = []; private air: GPUTexture[] = []; private steps: { name: 'march' | 'small' | 'mean' | 'blur' | 'done'; out: GPUTextureView; group: GPUBindGroup }[] = []; private bound: GPUTexture | null = null;
   private carMap!: GPUTexture; private shrink!: GPURenderPipeline; private shrinkGroup!: GPUBindGroup;
 
-  constructor(private R: Renderer) { this.uniform = R.gpu.device.createBuffer({ size: 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST, label: 'sun' }); }
+  constructor(private R: Renderer) { this.uniform = R.gpu.device.createBuffer({ size: 272, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST, label: 'sun' }); }
 
   async load(loader: Loader) {
     const R = this.R, d = R.gpu.device, p = await loader.pack<SunMeta>('sun/sun.pack'), m = p.meta;
@@ -86,8 +86,8 @@ export class Sun {
     const c = i.camera, k = i.car, clear = Math.hypot(c[12] - k[12], c[13] - k[13], c[14] - k[14]) < 2.6 ? this.seat : 0; if (clear !== this.clear && this.R.ambient) { this.clear = clear; this.R.gpu.queue.writeBuffer(this.R.ambient.params, 12, new Float32Array([clear])); }
     const f = this.f, m = this.meta, D = i.sunDir, l = Math.hypot(D[0], D[1], D[2]) || 1; let best = -1, near = Math.cos(6 * RAD); if (!here().folder || here().sun) m?.suns.forEach((s, k) => { const c = (s.dir[0] * D[0] + s.dir[1] * D[1] + s.dir[2] * D[2]) / l; if (c > near) { near = c; best = k; } }); this.active = best; f[2] = 0;
     if (m && best >= 0) {
-      const s = m.suns[best], [W, H] = m.volume.size, [hw, hh] = m.height, [gw, gh] = m.ground.size, part = (r: Four, w: number, h: number) => [r[0] / w, r[1] / h, r[2] / w, r[3] / h], box = (b: Box) => [b.box[0], b.box[1], 1 / (b.box[2] - b.box[0]), 1 / (b.box[3] - b.box[1]), ...part(b.vol, W, H), ...part(b.height, hw, hh)], B = s.fine.box, soft = 8;
-      f.set([s.right[0], s.right[1], 1, 1 / m.step, s.ahead[0], s.ahead[1], 1 / m.layers, m.look, ...box(s.fine), ...box(s.wide), ...part(s.mean.vol, W, H), ...part(s.fine.ground!, gw, gh), (B[2] - B[0]) / soft, (B[3] - B[1]) / soft, .5 / s.wide.vol[2], .5 / s.wide.vol[3]]);
+      const s = m.suns[best], [W, H] = m.volume.size, [hw, hh] = m.height, [gw, gh] = m.ground.size, part = (r: Four, w: number, h: number, n = 1) => [r[0] / w, r[1] / h, r[2] * n / w, r[3] / h], cut = s.fine.strips ?? 1, step = s.fine.step ?? [0, 0, 0], box = (b: Box, n = 1) => [b.box[0], b.box[1], 1 / (b.box[2] - b.box[0]), 1 / (b.box[3] - b.box[1]), ...part(b.vol, W, H, n), ...part(b.height, hw, hh, n)], B = s.fine.box, soft = 8;
+      f.set([s.right[0], s.right[1], 1, 1 / m.step, s.ahead[0], s.ahead[1], 1 / m.layers, m.look, ...box(s.fine, cut), ...box(s.wide), ...part(s.mean.vol, W, H), ...part(s.fine.ground!, gw, gh, cut), (B[2] - B[0]) / soft, (B[3] - B[1]) / soft, .5 / s.wide.vol[2], .5 / s.wide.vol[3]]); f.set([cut, step[0] / H, step[1] / hh, step[2] / gh], 64);
     }
     f.set(this.carMatrix(i), 44); f.set([CAR.half * 2, CAR.far - CAR.near, i.sun > 0 && this.R.car.car.sets.size ? 1 : 0, .8 * RAD], 60); this.R.gpu.queue.writeBuffer(this.uniform, 0, f);
   }

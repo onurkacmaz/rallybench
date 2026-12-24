@@ -61,7 +61,7 @@ The soft light of the evening under the second sun (`evening.pack`, fifth strip 
 
 `bake_places.py` + `shade.cpp` make the same files on the processor out of the finished packs of the game. The wood is drawn as the sun sees it (parallel projection, 4 cm wide texels) from 128 places on its disc, every plant from grass upwards with its real leaves, posts, signs and land; a place is lit when nothing lies in front of it. All grids share these pictures.
 Against the bake of the film (`bake_places.py film`): the mean light on the ground is .0794 instead of .0791, cells of 1 m agree with a correlation of .99, the middle of the road with .998.
-A place has one sun for all weathers and one fine box around its whole road; its texels are .4 x 2 m in the volume and 8 x 40 cm on the ground. `F.late` says whether the sun of a frame is that of the evening; the direction no longer tells.
+A place has one sun for all weathers and one fine box around its whole road; its texels are .4 x 2 m in the volume and 8 x 40 cm on the ground. The box of the moor is wider than a texture may be: it is cut into two strips below each other (`strips`, `step` in the pack, `sun_strip()` in the shader). Land beyond the box is in full light there (`open`). `F.late` says whether the sun of a frame is that of the evening; the direction no longer tells.
 
 ## Proof page
 

@@ -8,7 +8,7 @@ Three roads, chosen in the menu entry *Place* or with `/?place=vidda`. A page kn
 | height of the road, m | −1.6 … 7.3 | −4.5 … 7.8 | −0.2 … 15.7 |
 | things to hit | 11,994 | 9,532 | 1,352 |
 | the computer drives it in | 56.6 s | 56.9 s | 56.9 s |
-| to load, MB | | 49 | 38 |
+| to load, MB | | 49 | 40 |
 
 `src/places.ts` knows them: names, folder, and which files of `stage/` a place has of its own (`track road land scatter props light` and `ground_light`). The loader puts the folder of the place in their stead, everything else is shared. Only the files of the chosen place are loaded.
 
@@ -29,17 +29,16 @@ The road of the film is cut into ten pieces where it is straight and level. They
 BUILD_DIR=<folder> PY=<python with numpy, scipy, pillow> sh pipeline/places/make.sh vidda       one minute, needs only public/assets/stage
 ```
 
-## The sun of the birch wood
+## The sun
 
-Its trees throw real shadows, computed by `pipeline/sun/bake_places.py` out of the packs of the place ([sun.md](sun.md)). The sun stands elsewhere than in the film: 17° high at an azimuth of 20° (`sun` in `src/places.ts`, `PLACE_SUNS` in `pipeline/sun/frame.py`). With the 6.9° of the film only 3 % of its light would reach this road; from there it is half, and light and shade take turns every hundred metres. After a change of the plants or of the road bake again:
+Trees, stones, bushes, posts and hills throw real shadows, computed by `pipeline/sun/bake_places.py` out of the packs of the place ([sun.md](sun.md)). In the birch wood the sun stands elsewhere than in the film: 17° high at an azimuth of 20° (`sun` in `src/places.ts`, `PLACE_SUNS` in `pipeline/sun/frame.py`). With the 6.9° of the film only 3 % of its light would reach this road; from there it is half, and light and shade take turns every hundred metres. On the moor the sun of the film stays: 77 % of its light reach the road, and the long shadows cross it. After a change of the plants or of the road bake again:
 
 ```
-BUILD_DIR=<folder> python pipeline/sun/bake_places.py birk && BUILD_DIR=<folder> python pipeline/sun/atlas.py place=birk       a quarter of an hour on four cores
+BUILD_DIR=<folder> python pipeline/sun/bake_places.py birk && BUILD_DIR=<folder> python pipeline/sun/atlas.py place=birk       five to fifteen minutes on four cores
 ```
 
 `node test/places.test.ts [vidda]`: steps and kinks of the road, places found again, nothing on the road, a drive of the computer on wet and on white ground, a run that is checked again.
 
 ## Known
 
-* On the moor nothing but the car throws a shadow in the evening sun.
 * The picture behind the loading screen shows Trollvei.

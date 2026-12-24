@@ -41,13 +41,18 @@ def shelves(items, width, gap):
     return out, at
 
 
-def beside(items, gap):
-    """The first picture on the left, the others below each other on its right. -> as shelves()."""
-    w0 = items[0][1].shape[2] + 2 * gap; at, y = {items[0][0]: [gap, gap, *items[0][1].shape[:0:-1]]}, 0
+def beside(items, gap, strips=1):
+    """The first picture on the left, cut into strips below each other that overlap by their borders, the others below each other on its right. -> as shelves(), and the way from one strip to the next."""
+    (k0, a0), w = items[0], items[0][1].shape[2] // strips; assert w * strips == a0.shape[2]; p = np.pad(a0, ((0, 0), (gap, gap), (gap, gap)), mode="edge"); first = np.concatenate([p[:, :, k * w:(k + 1) * w + 2 * gap] for k in range(strips)], 1); w0, at, y = first.shape[2], {k0: [gap, gap, w, a0.shape[1]]}, 0
     for k, a in items[1:]: at[k] = [w0 + gap, y + gap, a.shape[2], a.shape[1]]; y += a.shape[1] + 2 * gap
-    out = np.zeros((items[0][1].shape[0], max(y, items[0][1].shape[1] + 2 * gap), w0 + max([a.shape[2] + 2 * gap for _, a in items[1:]], default=0)), items[0][1].dtype)
-    for k, a in items: X, Y, w, h = at[k]; out[:, Y - gap:Y + h + gap, X - gap:X + w + gap] = np.pad(a, ((0, 0), (gap, gap), (gap, gap)), mode="edge")
-    return out, at
+    out = np.zeros((a0.shape[0], max(y, first.shape[1]), w0 + max([a.shape[2] + 2 * gap for _, a in items[1:]], default=0)), a0.dtype); out[:, :first.shape[1], :w0] = first
+    for k, a in items[1:]: X, Y, w, h = at[k]; out[:, Y - gap:Y + h + gap, X - gap:X + w + gap] = np.pad(a, ((0, 0), (gap, gap), (gap, gap)), mode="edge")
+    return out, at, a0.shape[1] + 2 * gap
+
+
+def faded(v, n):
+    """Full light towards the border: what lies beyond is not in the box and gets the value of its border."""
+    L, a, u = v.shape; d = np.minimum(np.minimum(np.arange(a), np.arange(a)[::-1])[:, None], np.minimum(np.arange(u), np.arange(u)[::-1])[None]); w = np.clip(d / n, 0, 1).astype(np.float32); return v * w + 1 - w
 
 
 def resample(v, k, n):
@@ -90,13 +95,14 @@ if __name__ == "__main__":
         if not all(data.values()): print("no data for the sun", n, "- left out"); continue
         e = dict(name=n, azimuth=s["azimuth"], elevation=s["elevation"], dir=f.dir.tolist(), right=f.right.tolist(), ahead=f.ahead.tolist()); suns.append(e)
         for part, kind in (("fine", "volume"), ("wide", "wide")):
-            d = data[kind]; v = quiet(d["v"], d["n"], (0, 1, 1)); (u0, u1), (a0, a1) = d["box"]; e[part] = dict(box=[u0, a0, u1, a1]); vol.append((n + part, v)); hgt.append((n + part, d["z"][None])); print(n, part, v.shape, "mean", round(float(v.mean()), 4), "heights", d["z"].shape)
+            d = data[kind]; v = quiet(d["v"], d["n"], (0, 1, 1)); v = faded(v, 12) if part == "wide" and s.get("open") else v; (u0, u1), (a0, a1) = d["box"]; e[part] = dict(box=[u0, a0, u1, a1]); vol.append((n + part, v)); hgt.append((n + part, d["z"][None])); print(n, part, v.shape, "mean", round(float(v.mean()), 4), "heights", d["z"].shape)
             if part == "wide": m = coarse(v); vol.append((n + "mean", m)); assert v.shape[1] % 2 == 0 and v.shape[2] % 4 == 0; e["mean"] = dict(box=[u0, a0, u1, a1])
         gnd.append((n, quiet(data["ground"]["v"], data["ground"]["n"], (0, 1, 2))))
-    order = {"fine": 0, "wide": 1, "mean": 2}; vol.sort(key=lambda t: order[t[0][-4:]]); V, at = beside(vol, 1) if place else shelves(vol, 1002, 1); G, ag = beside(gnd, 0) if place else shelves(gnd, int(round((SUNS[0]["u"][1] - SUNS[0]["u"][0]) / GROUND[0])) + 64, 32); H, ah = beside(hgt, 1) if place else shelves(hgt, 402, 1); assert max(V.shape) <= 2048 and max(G.shape) <= 8192, (V.shape, G.shape)      # what every graphics card can hold
+    order = {"fine": 0, "wide": 1, "mean": 2}; vol.sort(key=lambda t: order[t[0][-4:]]); K = PLACE_SUNS[place]["strips"] if place else 1; V, at, dv = beside(vol, 1, K) if place else (*shelves(vol, 1002, 1), 0); G, ag, dg = beside(gnd, 64 if K > 1 else 0, K) if place else (*shelves(gnd, int(round((SUNS[0]["u"][1] - SUNS[0]["u"][0]) / GROUND[0])) + 64, 32), 0); H, ah, dh = beside(hgt, 1, K) if place else (*shelves(hgt, 402, 1), 0); assert max(V.shape) <= 2048 and max(G.shape) <= 8192, (V.shape, G.shape)      # what every graphics card can hold
     for e in suns:
         for p in ("fine", "wide", "mean"): e[p]["vol"] = at[e["name"] + p]; e[p]["height"] = ah[e["name"] + ("fine" if p == "fine" else "wide")]
         e["fine"]["ground"] = ag[e["name"]]
+        if K > 1: e["fine"].update(strips=K, step=[dv, dh, dg])
     L, h, w = V.shape; tiles = -(-L // 3); cols = max(1, round((tiles * h / w) ** .5)); rows = -(-tiles // cols); P = np.zeros((rows * h, cols * w, 3), np.float32)
     for k in range(tiles * 3): t = k // 3; P[t // cols * h:(t // cols + 1) * h, t % cols * w:(t % cols + 1) * w, k % 3] = V[min(k, L - 1)]
     a, b = avif(OUT + "/volume.avif", P, q), avif(OUT + "/ground.avif", G[0], qg)

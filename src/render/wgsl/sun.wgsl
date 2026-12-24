@@ -13,7 +13,7 @@
 
 /** A part of the stage: corner (u, a) and 1 / size in metres; corner and size inside of the volume and of the heights. */
 struct SunBox { box: vec4f, vol: vec4f, hgt: vec4f }
-/** 256 bytes */
+/** 272 bytes */
 struct SunU {
   right: vec4f,          // xy = horizontal unit vector to the right of the sun; z = 1: this sun is baked, 0: it is not; w = layers per log(1 + height)
   ahead: vec4f,          // xy = horizontal unit vector towards the sun; z = 1 / number of layers; w = metres that solid things look ahead (their own shadow is in the volume too)
@@ -24,12 +24,16 @@ struct SunU {
   edge: vec4f,           // 1 / width of the soft border of the fine box, in parts of the box; half a texel of the wide box
   car: mat4x4f,          // world to the map of the car
   carSize: vec4f,        // width of the map in metres, depth of the map in metres, 1 = there is a map, half angle of the sun
+  cut: vec4f,            // x = strips into which the fine box is cut along u, because no texture is that wide (1 = whole); yzw = way down from one strip to the next in the volume, the heights and the map of the ground
 }
 @group(0) @binding(7) var<uniform> S: SunU;
 
 // ---------------------------------------------------------------- shadows of the forest
 fn sun_ua(p: vec3f) -> vec2f { return vec2f(dot(p.xy, S.right.xy), dot(p.xy, S.ahead.xy)); }
-fn sun_read(q: vec2f, vol: vec4f, height: f32) -> f32 { return textureSampleLevel(sunVolume, linearClamp, vec3f(vol.xy + q * vol.zw, (log(1 + max(height, 0)) * S.right.w + .5) * S.ahead.z), 0).r; }
+/** Place of q (0..1 in the fine box) in a texture where the box lies in strips below each other. */
+fn sun_strip(q: vec2f, r: vec4f, down: f32) -> vec2f { let k = clamp(floor(q.x * S.cut.x), 0, S.cut.x - 1); return r.xy + q * r.zw + vec2f(-r.z / S.cut.x, down) * k; }
+fn sun_read(q: vec2f, vol: vec4f, height: f32) -> f32 { return sun_volume(vol.xy + q * vol.zw, height); }
+fn sun_volume(at: vec2f, height: f32) -> f32 { return textureSampleLevel(sunVolume, linearClamp, vec3f(at, (log(1 + max(height, 0)) * S.right.w + .5) * S.ahead.z), 0).r; }
 fn sun_land(q: vec2f, hgt: vec4f) -> f32 { return textureSampleLevel(sunHeight, linearClamp, hgt.xy + q * hgt.zw, 0).r; }
 /** Place in the fine box, 0..1 inside; 1 in its middle, 0 at its border. */
 fn sun_fine(ua: vec2f) -> vec2f { return (ua - S.fine.box.xy) * S.fine.box.zw; }
@@ -39,7 +43,7 @@ fn sun_wide(ua: vec2f) -> vec2f { return clamp((ua - S.wide.box.xy) * S.wide.box
 fn sun_baked(p: vec3f) -> f32 {
   if (S.right.z <= 0) { return 1; }
   let ua = sun_ua(world_fold(p)); let q = sun_fine(ua); let t = sun_inside(q); var v = 0.0;
-  if (t > 0) { v = sun_read(q, S.fine.vol, p.z - sun_land(q, S.fine.hgt)) * t; }
+  if (t > 0) { v = sun_volume(sun_strip(q, S.fine.vol, S.cut.y), p.z - textureSampleLevel(sunHeight, linearClamp, sun_strip(q, S.fine.hgt, S.cut.z), 0).r) * t; }
   if (t < 1) { let w = sun_wide(ua); v += sun_read(w, S.wide.vol, p.z - sun_land(w, S.wide.hgt)) * (1 - t); }
   return v;
 }
@@ -84,7 +88,7 @@ fn sun_visible_ground(rel: vec3f, n: vec3f, pix: vec2f) -> f32 {
     if (t > 0) {
       // what one pixel covers on the flat ground, without derivatives, so that this also works after a branch
       let l = max(length(rel), .1); let dir = rel / l; let dz = select(-1.0, 1.0, dir.z >= 0) * max(abs(dir.z), .015); let ex = V.right * (2 * V.tanX * V.size.z * l); let ey = V.up * (2 * V.tanY * V.size.w * l); let k = S.fine.box.zw * S.grd.zw;
-      v += textureSampleGrad(sunGround, linearRepeat, S.grd.xy + q * S.grd.zw, sun_ua(ex - dir * (ex.z / dz)) * k, sun_ua(ey - dir * (ey.z / dz)) * k).r * t;
+      v += textureSampleGrad(sunGround, linearRepeat, sun_strip(q, S.grd, S.cut.w), sun_ua(ex - dir * (ex.z / dz)) * k, sun_ua(ey - dir * (ey.z / dz)) * k).r * t;
     }
   }
   if (v <= 0) { return 0; } return v * sun_car(p + n * .01, pix);

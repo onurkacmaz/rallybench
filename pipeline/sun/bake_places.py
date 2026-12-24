@@ -91,6 +91,12 @@ class Bake:
         if bad.any():
             from scipy.ndimage import distance_transform_edt; i = distance_transform_edt(bad, return_distances=False, return_indices=True); z = z[i[0], i[1]]
         return z
+    def smooth_land(o):
+        """For open land: hills throw the shadows of their shape and not of their triangles. A triangle that turns its back to a low sun would lie in shadow as a whole, with sharp corners; the shader darkens it softly by its normal. Mesh of the land, blurred over 12 m beside the road
+        and over 50 m far from it, where the triangles are large, and a little lower. Only what lies `bias` metres away counts."""
+        q = o.f.ua(o.s.LV[np.unique(o.s.LI)][:, :2]); step = 4.0; u, a = [(float(np.floor(q[:, k].min())), float(np.floor(q[:, k].min()) + np.ceil(np.ptp(q[:, k]) / step) * step)) for k in (0, 1)]; z = o.land(u, a, step); near, far = blur(blur(z, 1), 1), blur(blur(z, 6), 6); U, A = np.meshgrid(u[0] + np.arange(z.shape[1]) * step, a[0] + np.arange(z.shape[0]) * step)
+        from scipy.spatial import cKDTree; W = o.f.xy(U.ravel(), A.ravel()); d = cKDTree(o.s.line).query(W)[0].reshape(z.shape); w = np.clip((d - 90) / 70, 0, 1); z = near * (1 - w) + far * w - .15 - .35 * w; i = np.arange(z.size).reshape(z.shape); c = [i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel()]
+        o.s.LV, o.s.LI = np.concatenate([W, z.reshape(-1, 1)], 1).astype("<f4"), np.concatenate([np.stack([c[k] for k in t], 1) for t in ((0, 1, 2), (0, 2, 3))]).astype("<i4"); say("smooth land", z.shape, "highest", round(float(z.max()), 1))
     def directions(o):
         """Places on the disc of the sun, evenly spread (sunflower), as unit vectors."""
         k = np.arange(o.n) + .5; r = math.radians(SIZE / 2) * np.sqrt(k / o.n); t = k * 2.399963; d = o.f.dir; R = np.array([o.right[0], o.right[1], 0]); U = np.cross(R, d); v = d + np.outer(r * np.cos(t), R) + np.outer(r * np.sin(t), U); return (v / np.linalg.norm(v, axis=1)[:, None]).astype(np.float64)
@@ -114,8 +120,9 @@ def around(line, f, margin, unit):
 
 
 if __name__ == "__main__":
-    place = sys.argv[1]; opt = dict(a.split("=", 1) for a in sys.argv[2:]); n = int(opt.get("n", 128)); os.makedirs(B + "/sun", exist_ok=True); S = Scene(place); film = place == "film"; fine, gnd = (FINE, GROUND) if film else (FINE_PLACE, GROUND_PLACE)
+    place = sys.argv[1]; opt = dict(a.split("=", 1) for a in sys.argv[2:]); n = int(opt.get("n", 128)); os.makedirs(B + "/sun", exist_ok=True); S = Scene(place); film = place == "film"
     for sun in SUNS if film else [PLACE_SUNS[place]]:
-        k = Bake(S, sun, n); u, a = (sun["u"], sun["a"]) if film else around(S.line, k.f, 28, np.array([4.0, 4.0])); U, A = k.f.wide(S.line); g = [k.ground(u, a, gnd), k.volume(u, a, fine, .25, 1.0), k.volume(U, A, WIDE, 2.0, 4.0)]; say(sun["name"], "fine", (u, a), [x[1] for x in g])
-        for part, v, x, box in zip(("ground", "volume", "wide"), k.run(g, .04), g, ((u, a), (u, a), (U, A))):
+        fine, gnd = (FINE, GROUND) if film else (sun["fine"], sun["ground"]); k = Bake(S, sun, n); u, a = (sun["u"], sun["a"]) if film else around(S.line, k.f, 28, np.array(sun["unit"])); U, A = k.f.wide(S.line); g = [k.ground(u, a, gnd), k.volume(u, a, fine, .25, 1.0), k.volume(U, A, WIDE, 2.0, 4.0)]; say(sun["name"], "fine", (u, a), [x[1] for x in g]); bias = 1.5
+        if sun.get("open"): k.smooth_land(); bias = 8.0
+        for part, v, x, box in zip(("ground", "volume", "wide"), k.run(g, .04, bias), g, ((u, a), (u, a), (U, A))):
             p = f"{B}/sun/{place}_{sun['name']}_{part}"; np.savez(p + ".tmp.npz", v=np.round(v * 65535).astype(np.uint16), box=np.array(box, float), n=n, z=np.zeros(1) if x[4] is None else x[4]); os.replace(p + ".tmp.npz", p + ".npz"); say("saved", part, v.shape, "mean", [round(float(q), 3) for q in v.reshape(len(v), -1).mean(1)][::3])

@@ -13,7 +13,10 @@ FINE, WIDE, GROUND = (.2, 1.0), (2.0, 4.0), (.05, .25)                          
 LAYERS, STEP = 28, .12                                                                                    # height of layer k = e^(STEP k) - 1 metres: 0, .13, .27, .43 ... 24.5
 # other roads (bake_places.py): one sun for all weathers, shining on the whole road, so the texels are larger. It stands higher than those of the film and where the road gets most light: at 6.9 degrees 3 % of the light would reach the road in the birch wood, here it is half,
 # and light and shade take turns every hundred metres. src/places.ts must name the same direction.
-PLACE_SUNS = dict(birk=dict(name="evening", azimuth=20.0, elevation=17.0)); FINE_PLACE, GROUND_PLACE = (.4, 2.0), (.08, .4)
+# On the open moor the sun of the film does: 77 % of its light reach the road, and the shadows cross it. fine, ground = texels; unit = the box is a multiple of it; strips = the box is cut along u and its parts lie below each other, because it is wider than a texture may be;
+# open = land without trees goes on beyond the box, in full light.
+PLACE_SUNS = dict(birk=dict(name="evening", azimuth=20.0, elevation=17.0, fine=(.4, 2.0), ground=(.08, .4), unit=(4.0, 4.0), strips=1, open=False),
+                  vidda=dict(name="evening", azimuth=-76.5, elevation=6.9, fine=(.45, 2.0), ground=(.08, .4), unit=(36.0, 4.0), strips=2, open=True))
 REACH = 170.0                                                                                             # the coarse volume ends so far beside the road
 
 
