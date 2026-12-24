@@ -7,8 +7,10 @@ export interface Clips { data: Int16Array; at: Record<string, [number, number][]
 
 /** bytes = content of crash.pack, decode = Opus file → samples at 48 kHz. A decoder may put silence in front: the click at the start tells how much. */
 export async function unpackClips(bytes: Uint8Array, decode: (ogg: Uint8Array) => Promise<Float32Array> | Float32Array): Promise<Clips> {
-  const p = parsePack<{ mark: number; at: Clips['at'] }>(bytes, 'crash.pack'), x = await decode(await p.get('ogg') as Uint8Array), { mark, at } = p.meta; let top = 0, off = 0; for (let i = 0; i < 3 * mark; i++) if (Math.abs(x[i]) > top) { top = Math.abs(x[i]); off = i - mark; }
-  const data = new Int16Array(x.length - off); for (let i = Math.max(0, -off); i < data.length; i++) data[i] = clamp(x[i + off], -1, 1) * 32767; return { data, at };
+  const p = parsePack<{ mark: number; at: Clips['at'] }>(bytes, 'crash.pack'), x = await decode(await p.get('ogg') as Uint8Array), { mark, at } = p.meta; let top = 0, off = 0; for (let i = 0; i < 2 * mark; i++) if (Math.abs(x[i]) > top) { top = Math.abs(x[i]); off = i - mark; }
+  const data = new Int16Array(x.length - off); for (let i = Math.max(0, -off); i < data.length; i++) data[i] = clamp(x[i + off], -1, 1) * 32767;
+  // a decoder may give back less than was put in: whoever reads beyond the end gets no number, and that would silence everything for good
+  for (const k in at) for (const q of at[k]) q[1] = Math.max(0, Math.min(q[1], data.length - q[0] - 4)); return { data, at };
 }
 
 const VOICES = 48, LOUD = 1 / 32767;

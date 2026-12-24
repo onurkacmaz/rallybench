@@ -9,13 +9,14 @@ The sound of the film, made live: a turbocharged five-cylinder engine heard from
 | `src/audio/worklet.ts` | audio thread: hands rows to the synthesiser, blocks of 128 samples to the browser |
 | `src/audio/synth.ts` | the synthesiser: clock, mix, cabin, recorder, master. Runs in Node too |
 | `src/audio/engine.ts` | exhaust, intake, shaking of the block, gears, turbo, shots in the exhaust |
-| `src/audio/starter.ts` | key on: solenoid, starter in the teeth of the flywheel, held up by every compression; key off: the crank rocks back and forth, later the hot pipes tick. The firings themselves follow the revs down to nothing and up again |
+| `src/audio/starter.ts` | key on: a recording of a starter (`start.pack`), over which the engine of the synthesiser takes over when it catches; key off: the crank rocks back and forth, later the hot pipes tick. The firings themselves follow the revs down to nothing |
 | `src/audio/road.ts` | everything else: tyres, water, stones, suspension, wind, rain, wiper, scraping, forest |
 | `src/audio/crash.ts` | crashes: what is heard and when: blows, glass, parts that fall, what hangs loose afterwards |
 | `src/audio/clips.ts` | reads the recordings of the crashes and plays them |
 | `src/audio/space.ts` | the car heard from outside: travel time, distance, direction, echo of the wood |
 | `src/audio/dsp.ts`, `simd.ts`, `kit.ts` | filters, convolution, noise loops, limiter; fast inner loop in WebAssembly; reading of the data |
 | `public/assets/audio/crash.pack` | 2.0 MB: the recordings of the crashes, one Opus file, made by `pipeline/audio/clips.py` |
+| `public/assets/audio/start.pack` | 33 kB: the recording of the starter in the same form, made by `pipeline/audio/start.py` |
 | `public/assets/audio/audio.pack` | 1.7 MB: impulse responses, short sounds, spectra of the noises, balance of the film's mix |
 
 ## Use

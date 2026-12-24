@@ -70,3 +70,11 @@ The names in the last column are those in the pack (`src/audio/crash.ts`).
 | [Tall dead tree splintering then falling to ground with crashing Impact](https://freesound.org/people/ozymandias37/sounds/869103/) | ozymandias37 | `hit_tree` |
 | [Plastic break](https://freesound.org/people/timtimmerson58/sounds/869580/) | timtimmerson58 | `glass_lamp` |
 | [Car Headlight Smashing Inside Garage](https://freesound.org/people/tonu.muzic/sounds/877216/) | tonu.muzic | `glass_lamp` |
+
+## Starting the engine
+
+`public/assets/audio/start.pack` is cut from [VW Touareg](https://freesound.org/people/Diramus/sounds/351421/) by Diramus, public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). Thank you!
+
+```
+python pipeline/audio/start.py 351421.ogg from=.18
+```

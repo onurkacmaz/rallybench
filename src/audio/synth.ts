@@ -36,14 +36,14 @@ class Tones {
   }
 }
 
-/** Loudness of starter and rocking block in the engine bay, heard in the cabin and outside. */
+/** Loudness of what starter.ts makes in the engine bay, heard in the cabin and outside. */
 const STARTER = { inside: 1, outside: 1 };
 
 /** How much of the push of a crash is felt in the seat. */
 const DEEP = .7;
 
 export class Synth {
-  readonly kit: Kit; readonly engine: Engine; readonly road: Road; readonly space: Space; readonly crash: Crash; private starter = new Starter(); private sampler: Sampler; private bus: Float32Array[]; private G: Record<string, number>; private tones = new Tones();
+  readonly kit: Kit; readonly engine: Engine; readonly road: Road; readonly space: Space; readonly crash: Crash; readonly starter = new Starter(); private sampler: Sampler; private bus: Float32Array[]; private G: Record<string, number>; private tones = new Tones();
   // ---- way of the sound in the cabin
   private pipe: Matrix; private room: Matrix; private tin = F(); private bay = F(); private t = F(); private el = F(); private er = F(); private cl = F(); private cr = F(); private engineComp = new Compressor(-28, 2.6, .012, .10, 8); private boxComp = new Compressor(-17, 1.5, .010, .15, 8, 1); private boxEq: Biquad[]; private tail: Matrix; private tailComp = new Compressor(-27, 2, .012, .12, 8);
   // ---- outside, sum, master
@@ -116,7 +116,7 @@ export class Synth {
     for (let at = 0; at < FRAME; at += BLOCK) {
       if (!this.step()) moved = true; D.rpm = x[C.rpm]; D.throttle = x[C.throttle]; D.boost = x[C.boost]; D.gear = x[C.gear]; D.clutch = x[C.clutch]; D.limiter = x[C.limiter] > .5; D.spark = x[C.cut] > .5 ? 0 : 1; D.speed = x[C.speed]; D.air = x[C.air]; D.jolt = x[C.jolt]; E.block(D, at); W.block(x, at); this.sampler.run(at); const p = at ? this.p1 : this.p0; for (let i = 0; i < 5; i++) p[i] = x[C.lx + i];
     }
-    E.frame(); const Z = this.starter, key = Z.frame(Math.round(x[C.engineState]), x[C.rpm]) ? Z.out : null, K = this.crash, hurt = K.frame(x), vol = this.volume, was = this.volWas; for (let i = 0; i < 3; i++) { was[i] = vol[i]; vol[i] += (this.gainOf(i) - vol[i]) * .15; }
+    E.frame(); const Z = this.starter, key = Z.frame(Math.round(x[C.engineState]), x[C.rpm]) ? Z.out : null; if (Z.from < 1 || Z.to < 1) { const d = (Z.to - Z.from) / FRAME; for (const y of [E.wall, E.hot, E.shake, E.intake, E.gate, E.whistle, E.flutter, B[BUS.clatter]]) for (let i = 0; i < FRAME; i++) y[i] *= Z.from + d * i; } const K = this.crash, hurt = K.frame(x), vol = this.volume, was = this.volWas; for (let i = 0; i < 3; i++) { was[i] = vol[i]; vol[i] += (this.gainOf(i) - vol[i]) * .15; }
     // engine and road step back for a moment when it crashes: e, f; the crash itself: c
     const e0 = was[1] * K.duck0, de = (vol[1] * K.duck1 - e0) / FRAME, f0 = was[2] * K.duck0, df = (vol[2] * K.duck1 - f0) / FRAME, c0 = was[2], dc = (vol[2] - c0) / FRAME;
     if (cabin) {

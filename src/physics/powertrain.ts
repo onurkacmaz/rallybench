@@ -14,7 +14,7 @@ export const COAST = { drag: .7, front: .12, lock: .25 };
 export const PULL = { rpm: 3800, gas: 6600, open: .02, bite: .15 };
 
 /** The key: seconds that the starter turns the engine, how fast (rad/s, and how much every compression holds it up), the revs with which it catches, and for how long the driver gives a little gas then. Without a spark the engine comes to a stop by itself: torque that holds it back, N m. */
-export const START = { crank: .85, speed: 27, dip: .16, catch: 92, blip: .42, gas: .20, drag: 26 };
+export const START = { crank: .80, speed: 27, dip: .16, catch: 92, blip: .42, gas: .20, drag: 26 };
 
 export class Powertrain {
   /** 0 = off, 1 = runs, 2 = the starter turns it */ state = 1; private turned = 9;
