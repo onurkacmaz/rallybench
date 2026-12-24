@@ -4,7 +4,7 @@
  *   input → Game.update(dt) → cameras, weather → FrameInput → Renderer.render → interface → sound
  */
 import { CARS, carOf, type CarId, type CarSpec } from '../cars';
-import { PLACES, settle, type PlaceId } from '../places';
+import { here, PLACES, settle, type PlaceId } from '../places';
 import { physicsFor, weatherOf, WEATHERS, type WeatherId, type WeatherSpec } from '../weather';
 import type { HudState, Phase, Settings } from '../types';
 import { DEFAULT_SETTINGS } from '../types';
@@ -13,6 +13,7 @@ import { mat4 } from '../core/math';
 import { Game } from '../game/game';
 import { fingerprint } from '../game/record';
 import { UI, chosen, loadSettings, saveSettings } from '../ui';
+import { MapTrack } from '../world/map';
 import { Track } from '../world/track';
 import { Files } from './files';
 import { FilmMoment } from './film';
@@ -38,7 +39,7 @@ export class App {
   private robot: Robot | null = null; private raf = 0; private last = 0; private lastDraw = 0; private time = 0; private since = 0; private pictures = 0; private settle = SETTLE; private dead = false; private faults = 0; private phase: Phase | '' = ''; private idleMouse = 0; private wake: WakeLockSentinel | null = null; private outside = mat4.create(); /** the look of the damaged car has arrived */ private damaged: Promise<void> = Promise.resolve();
 
   constructor(readonly canvas: HTMLCanvasElement, readonly p: Params) {
-    this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.car && p.car in CARS) this.settings.car = p.car as CarId; if (p.weather && p.weather in WEATHERS) this.settings.weather = p.weather as WeatherId; if (p.place && p.place in PLACES) this.settings.place = p.place as PlaceId; if (p.film !== null) this.settings.place = 'trollvei'; settle(this.settings.place); if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
+    this.settings = p.ui && !p.test ? loadSettings() : { ...DEFAULT_SETTINGS }; if (p.car && p.car in CARS) this.settings.car = p.car as CarId; if (p.weather && p.weather in WEATHERS) this.settings.weather = p.weather as WeatherId; if (p.place && p.place in PLACES) this.settings.place = p.place as PlaceId; if (p.film !== null) this.settings.place = 'trollvei'; settle(this.settings.place, p.film !== null); if (p.quality) this.settings.quality = p.quality; if (p.grain !== null) this.settings.grain = p.grain;
     canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none';
     if (p.ui) this.ui = new UI(document.body, this.settings, { start: () => { const f = () => this.go(() => this.game?.start()); if (this.changing) void this.changing.then(f); else f(); }, free: () => { const f = () => this.go(() => this.game?.roam()); if (this.changing) void this.changing.then(f); else f(); }, drift: () => { const f = () => this.go(() => { const G = this.game; if (!G) return; if (!G.drift) this.swap(G.spec, G.climate, true); this.game!.roam(); }); if (this.changing) void this.changing.then(f); else f(); }, repair: () => this.go(() => this.game?.repair()), restart: () => this.go(() => this.game?.restart()), resume: () => this.go(() => this.game?.resume()), menu: () => { const G = this.game; if (G?.drift) this.swap(G.spec, G.climate); else G?.toMenu(); }, replay: () => this.game?.replay(), settings: s => this.use(s), car: id => this.change(id), weather: id => this.changeWeather(id), place: id => this.travel(id), fullscreen: () => this.fullscreen() }, { test: p.test || undefined });
   }
@@ -56,7 +57,7 @@ export class App {
 
   private async load() {
     const p = this.p, loading = new Loading((x, step, detail) => this.ui?.loading(x, step, detail), () => this.files.note, () => this.files.online); this.times = loading.times; if (!navigator.gpu) throw new Unsupported('This browser has no WebGPU.'); const gpu = this.gpu = await initGpu(r => this.lost(r)), loader = this.files; loader.onProgress = loading.arrived; const spec = carOf(p.film !== null ? 'varg' : this.settings.car); loader.car = spec.own ? spec.folder : ''; await loader.init();
-    const track = this.track = await loading.run('Stage', 2, async () => { const [a, b] = await Promise.all([loader.pack('stage/track.pack'), loader.pack('stage/run.pack')]), [x, y, z] = await Promise.all([a.get('x'), a.get('y'), a.get('z')]); this.ui?.setTrack(x, y, z, a.meta.length); return Track.from(a, b); }); if (this.ui) this.ui.board = () => fingerprint(track, this.game?.physics ?? physicsFor(spec.physics, weatherOf(this.settings.weather)));
+    const track = this.track = await loading.run('Stage', 2, async () => { const map = p.film === null ? here().map : null, [a, b] = await Promise.all([loader.pack('stage/track.pack'), loader.pack(map ? `${map}/map.pack` : 'stage/run.pack')]), T = map ? await MapTrack.of(a, b) : await Track.from(a, b); this.ui?.setTrack(T.line()); return T; }); if (this.ui) this.ui.board = () => fingerprint(track, this.game?.physics ?? physicsFor(spec.physics, weatherOf(this.settings.weather)));
     const S = this.scene = new Scene(gpu, this.canvas, track, p, { w: p.w, h: p.h }); S.R.car.begin(spec); if (p.car && !(p.car in CARS)) S.R.car.car.folder = p.car; this.stats = new Stats(S.R, this.pace); this.hooks();
     await Promise.all([S.load(loader, loading, p.no), p.audio ? loading.tryRun('Sound', 1, () => this.sound.load(loader)) : null]);
     if (p.film !== null) { this.film = new FilmMoment(track, p.shot); await this.settleSize(); return; }

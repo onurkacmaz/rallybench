@@ -16,6 +16,10 @@ struct VegIn {
 }
 struct Placed { world: vec3f, rel: vec3f, normal: vec3f, sd: vec2f, height: f32, id: u32, variant: u32, scale: f32, turn: vec2f }
 
+/** Place on the stage; on a map s is longer and d coarser (pair() in src/world/make/maker.ts). */
+fn inst_sd(q: u32) -> vec2f { if (mapped()) { return vec2f(f32(q & 0x3ffffu) * .25, (f32(q >> 18u) - 8192) * .02); } return vec2f(f32(i32(q << 16u) >> 16u) / 20, f32(i32(q) >> 16u) / 200); }
+/** … and in the city its place in the world. */
+fn inst_place(id: u32) -> vec2f { if (town()) { return vec2f(inst[id].x, inst[id].y); } return inst_sd(instSD[id]); }
 /** Every plant is a little different, like in the film: tint and brightness. */
 fn vary(id: u32, T: Variant) -> vec3f { return mix(T.tint0, T.tint1, hash1(id * 3u + 2u)) * mix(T.bright.x, T.bright.y, hash1(id * 3u + 1u)); }
 fn turn_z(p: vec3f, cs: vec2f) -> vec3f { return vec3f(p.x * cs.x - p.y * cs.y, p.x * cs.y + p.y * cs.x, p.z); }
@@ -33,7 +37,7 @@ fn place(v: VegIn) -> Placed {
   let ph = foot.x * .31 + foot.y * .23; let sway = vec2f(sin(F.time * 1.7 + ph) + .5 * sin(F.time * 3.9 + ph * 2.3 + v.pos.z * 4), cos(F.time * 1.3 + ph * 1.7) + .5 * sin(F.time * 4.7 + ph + v.pos.x * 5)); let flex = v.pos.w * v.pos.w * min(T.height * scale, 3.0);
   p += vec3f(F.wind.xy * .012 * flex + sway * length(F.wind.xy) * .0035 * flex, 0);
   o.world = foot + p; o.rel = (foot - V.cam) + p; o.normal = n; o.height = p.z; o.scale = scale; o.turn = cs;
-  let q = instSD[id]; o.sd = vec2f(f32(i32(q << 16u) >> 16u) / 20, f32(i32(q) >> 16u) / 200);
+  o.sd = inst_place(id);
   if (V.kind == 1) { let below = dot(V.mirrorClip.xyz, o.world) + V.mirrorClip.w; if (below < 0) { o.world -= V.mirrorClip.xyz * below; o.rel -= V.mirrorClip.xyz * below; } }
   return o;
 }

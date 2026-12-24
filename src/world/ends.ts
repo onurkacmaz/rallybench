@@ -12,12 +12,17 @@ interface Plane { x: number; y: number; /** unit vector that points away from th
 export const PLANES: [null, Plane, Plane] = [null, { x: 0, y: 0, tx: 0, ty: -1 }, { x: -777.021627, y: 907.321729, tx: -.9495666026, ty: -.3135654114 }];
 const FILM = PLANES[2];
 /** Another place ends elsewhere (`meta.end` of its track.pack); none = the road of the film. */
-export function endsAt(p?: Plane | null) { PLANES[2] = p ?? FILM; }
+export function endsAt(p?: Plane | null) { PLANES[2] = p ?? FILM; whole = true; }
+/** A map (map.ts) has no ends: nothing is folded or mirrored any more. */
+export function noEnds() { PLANES[2] = { x: 0, y: 0, tx: 0, ty: 0 }; whole = false; }
+let whole = true;
+/** Does the world have ends? */
+export const hasEnds = () => whole;
 
 /** Distance along the stage of the original of s. */
-export const foldS = (s: number) => (s < 0 ? -s : s > LENGTH ? 2 * LENGTH - s : s);
+export const foldS = (s: number) => (!whole ? s : s < 0 ? -s : s > LENGTH ? 2 * LENGTH - s : s);
 /** On which side of the stage a place of the world lies: 0 = beside the stage itself, 1 = behind the start, 2 = behind the finish. */
-export const endAt = (x: number, y: number): End => (y < 0 ? 1 : (x - PLANES[2].x) * PLANES[2].tx + (y - PLANES[2].y) * PLANES[2].ty > 0 ? 2 : 0);
+export const endAt = (x: number, y: number): End => (!whole ? 0 : y < 0 ? 1 : (x - PLANES[2].x) * PLANES[2].tx + (y - PLANES[2].y) * PLANES[2].ty > 0 ? 2 : 0);
 /** Image of a place, or original of an image (that is the same). */
 export function reflect<T extends { x: number; y: number }>(end: End, p: T): T {
   const q = PLANES[end]; if (q) { const e = 2 * ((p.x - q.x) * q.tx + (p.y - q.y) * q.ty); p.x -= e * q.tx; p.y -= e * q.ty; } return p;

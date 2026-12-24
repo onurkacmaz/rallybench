@@ -15,7 +15,7 @@ struct Frame {
   front: vec4f,                         // the same by side, a broken lamp is 0: head lamp left, pod left, pod right, head lamp right
   rear: vec4f,                          // tail lamp left, right, brake lamp left, right
   snow: f32, flakes: f32, mist: f32, late: f32,     // snow that lies, snow that falls, 0..1; how thick the mist of the evening gets in low places (mist_level); 1 = the sun of this frame is that of the evening
-  finish: vec4f,                        // where the road ends (x, y) and the direction away from the stage: the plane of ends.wgsl
+  finish: vec4f,                        // all zero = a map, whose roads never end; else where the road ends (x, y) and the direction away from the stage: the plane of ends.wgsl
 }
 
 struct View {
@@ -40,6 +40,7 @@ struct View {
 @group(0) @binding(3) var linearRepeat: sampler;
 @group(0) @binding(4) var shadowCompare: sampler_comparison;
 @group(0) @binding(5) var blueNoise: texture_2d<f32>;
+@group(0) @binding(16) var strips: texture_2d<f32>;                        // only on a map (src/world/map.ts): which stretch of the old road lies in every cell of 9.6 m, see strip_at() in ambient.wgsl; one texel = there is no map
 
 fn sat(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn sq(x: f32) -> f32 { return x * x; }

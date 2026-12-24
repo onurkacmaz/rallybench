@@ -24,7 +24,7 @@ struct RoadIn {
 
 const ROAD_SCALE = 32767.0 / 4096.0;
 fn road_vertex(v: RoadVertex, id: u32) -> RoadIn {
-  let end = id >> END_SHIFT; let k = roadChunks[id & ((1u << END_SHIFT) - 1u)]; var o: RoadIn; o.rel = world_image((k.origin - V.cam) + v.pos.xyz * ROAD_SCALE, end); o.pix = V.viewProj * vec4f(o.rel, 1); o.normal = world_image_dir(oct_decode(v.nrm), end); o.hand = hand(end); o.p = vec2f(v.ds.x, v.ds.y - k.s0);
+  let end = id >> END_SHIFT; let k = roadChunks[id & ((1u << END_SHIFT) - 1u)]; var o: RoadIn; o.rel = world_image((k.origin - V.cam) + v.pos.xyz * ROAD_SCALE, end); o.pix = V.viewProj * vec4f(o.rel, 1); o.normal = world_image_dir(oct_decode(v.nrm), end); o.hand = hand(end); o.p = vec2f(v.ds.x, v.ds.y - k.s0 * (1 - k.pad.x));
   o.a = v.a * vec4f(.08, 4, 4, 4); o.b = v.b; let u = unpack4x8unorm(v.c); let h = unpack2x16snorm(v.c).y * PI; o.c = vec3f(u.x, world_image_dir(vec3f(cos(h), -sin(h), 0), end).xy); o.s0 = k.s0; return o;
 }
 

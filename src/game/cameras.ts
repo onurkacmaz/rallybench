@@ -3,7 +3,6 @@ import type { CameraMode, CarState, Settings } from '../types.ts';
 import { centrePoint, type Solid, type StagePoint, type Track } from '../world/track.ts';
 import { turn } from '../physics/state.ts';
 import type { Jerk } from '../damage/model.ts';
-import { FINISH, START } from './stage.ts';
 import { carMatrix, clamp, lookAt, m4, mul, nudge, sst, vnoise, type M4 } from './mat.ts';
 
 export interface View {
@@ -66,8 +65,22 @@ export const SHOTS: Shot[] = [
 ];
 /** The car comes to rest in front of this one; s = 16 m behind the place where that happens (stopFor). */
 export const STOP: Shot = { name: 'stop', kind: 'stand', from: 1538, to: 9999, s: 1592, d: 2.7, h: .85, fov: 20, fov2: 34, near: 12 };
+/** The same on another road. */
+export const stopOf = (T: Track): Shot => ({ ...STOP, from: T.finish + 38, s: T.finish + 92 });
 /** The last camera for somebody who crosses the finish line at v m/s. */
-export const stopFor = (v: number): Shot => ({ ...STOP, s: clamp(FINISH + 18 + v * v / 16.8, STOP.s!, 1603) });
+export const stopFor = (T: Track, v: number): Shot => ({ ...stopOf(T), s: clamp(T.finish + 18 + v * v / 16.8, T.finish + 92, T.finish + 103) });
+const made = new WeakMap<Track, Shot[]>();
+/** The cameras along a road: those of the film on its own road; on a map the same kinds in turn, tripods behind the bends. */
+export function shotsOf(T: Track): Shot[] {
+  if (!T.endless) return SHOTS; let o = made.get(T); if (o) return o; o = [{ ...SHOTS[0] }]; made.set(T, o); const P = centrePoint(), F = T.finish, tripod = SHOTS.filter(q => q.kind === 'stand' && !['start', 'finish'].includes(q.name)), other = SHOTS.filter(q => q.kind !== 'stand'); let s = SHOTS[0].to, i = 0, j = 0;
+  while (s < F - 30) {
+    // a bend that ends within the next 150 m, else open road
+    let at = 0; for (let q = s + 45; q < s + 135; q += 5) { T.sample(q, P); const k = Math.abs(P.curvature); T.sample(q + 12, P); if (k > 1 / 130 && Math.abs(P.curvature) < k * .5) { at = q; break; } }
+    if (at && i % 3 !== 2) { const q = tripod[j++ % tripod.length], to = Math.min(at + 34, F - 30); T.sample(at - 10, P); o.push({ ...q, name: 'bend', from: s, to, s: at + 16, d: Math.sign(P.curvature || 1) * -(3.2 + j % 3 * .3) }); s = to; }
+    else { const q = other[i % other.length], long = q.kind === 'drone' ? 170 : 92, to = Math.min(s + long, F - 30); o.push({ ...q, from: s, to }); s = to; } i++;
+  }
+  const end = SHOTS[SHOTS.length - 1]; o.push({ ...end, from: F - 30, to: F + 38, s: F + 49 }); return o;
+}
 /** Cameras that fit everywhere, and the slow look at the car on the start line: x, y, z in car space, moving by d2, lead2, h2 in two seconds. It looks ahead: behind the start the land ends. */
 export const CHASE: Shot = { name: 'chase', kind: 'chase', from: 0, to: 0, fov: 60 }, CABIN: Shot = { name: 'cabin', kind: 'cockpit', from: 0, to: 0, fov: 66 }, LINE: Shot = { name: 'line', kind: 'line', from: 0, to: 0, x: 2.5, y: -5.0, z: .58, d2: -.5, h2: .18, lead2: 1.5, fov: 46, aim: [-.15, 1.0, .72] };
 
@@ -78,11 +91,11 @@ export const POSTER: Shot = { name: 'poster', kind: 'poster', from: 0, to: 0, x:
 
 /** Place of the camera of a shot while the car is at s, d. Shots that are fixed to the car are not meant. The director of the replay uses it to look ahead. */
 export function shotPlace(T: Track, q: Shot, s: number, d: number, o: { x: number; y: number; z: number }) {
-  const a = Math.max(q.from, START), u = clamp((s - a) / Math.max(Math.min(q.to, FINISH + 60) - a, 1), 0, 1), e = sst(0, 1, u), mix = (p: number, r: number | undefined, t: number) => r === undefined ? p : p + (r - p) * t;
+  const a = Math.max(q.from, T.start), u = clamp((s - a) / Math.max(Math.min(q.to, T.finish + 60) - a, 1), 0, 1), e = sst(0, 1, u), mix = (p: number, r: number | undefined, t: number) => r === undefined ? p : p + (r - p) * t;
   if (q.kind === 'stand') { T.toWorld(q.s!, q.d!, o); o.z += q.h!; }
   else if (q.kind === 'drone') { const at = Math.max(s + mix(q.lead!, q.lead2, e), 1); T.toWorld(at, .3 + 1.7 * e, o); o.z = T.profile(at) + mix(q.h!, q.h2, e); }
   else if (q.kind === 'track') { const at = s + mix(q.lead!, q.lead2, u); T.toWorld(at, q.d!, o); o.z = T.profile(at) + q.h!; }
-  else { const at = clamp(s + mix(q.lead!, q.lead2, u), 1, T.length - 1); T.toWorld(at, clamp(d * .6 + (q.x ?? 0) * (1 - 1.6 * u), -2.3, 2.3), o); o.z = T.profile(at) + q.z!; }
+  else { const at = T.within(s + mix(q.lead!, q.lead2, u), 1); T.toWorld(at, clamp(d * .6 + (q.x ?? 0) * (1 - 1.6 * u), -2.3, 2.3), o); o.z = T.profile(at) + q.z!; }
 }
 
 /** Follows x like something with weight. */
@@ -127,7 +140,7 @@ export class Cameras {
     // whoever looks back out of the car sees it from in front: the cabin has no picture behind the seats
     if (look.back && (mode === 'cockpit' || mode === 'driver' || mode === 'bonnet')) mode = 'chase';
     const V = this.view, k = st.cameraShake; this.time += dt; V.mode = mode; V.cut = false; carMatrix(c.x, c.y, c.z, c.yaw, c.pitch, c.roll, V.car); this.zoom += (look.zoom - this.zoom) * (1 - Math.exp(-dt * 8)); let shot: Shot | null = null;
-    if (mode === 'trackside') { shot = this.shot ?? SHOTS.find(q => c.s >= q.from && c.s < q.to) ?? STOP; if (shot.kind === 'cockpit' && this.outside) shot = CHASE; if (shot.kind === 'cockpit' || shot.kind === 'chase') mode = shot.kind; }
+    if (mode === 'trackside') { shot = this.shot ?? shotsOf(this.track).find(q => c.s >= q.from && c.s < q.to) ?? (this.track.endless ? CHASE : STOP); if (shot.kind === 'cockpit' && this.outside) shot = CHASE; if (shot.kind === 'cockpit' || shot.kind === 'chase') mode = shot.kind; }
     const name = shot ? shot.kind + shot.name + shot.from + '/' + (shot.s ?? 0) : mode, fresh = name !== this.last; if (fresh) { this.last = name; V.cut = true; this.shotTime = 0; } this.hit(); this.shotTime += dt; V.shot = shot?.name ?? ''; V.inCar = null;
     if (mode === 'cockpit' || mode === 'driver' || mode === 'bonnet') this.onCar(c, mode, st, look, dt, fresh, k); else if (mode === 'chase') this.chase(c, st, look, dt, fresh, k); else if (mode === 'free') this.orbit(c, st, look, dt, fresh); else if (shot) this.trackside(c, shot, dt * Math.abs(rate), fresh, k, still, Math.sign(rate));
     if (fresh) this.sideNow = this.side; this.sideNow += (this.side - this.sideNow) * (1 - Math.exp(-dt * 3)); if (this.sideNow && shot && !V.inCar) nudge(V.matrix, 0, 0, 0, 0, Math.atan(this.sideNow * Math.tan(V.fov * Math.PI / 360)), 0);
@@ -182,7 +195,7 @@ export class Cameras {
     const w = this.w, T = this.track, x0 = x, y0 = y; let gx = 0, gy = 0; if (free > 0) { const k = this.arm(c, x, y); gx = c.x + (x - c.x) * k; gy = c.y + (y - c.y) * k; }
     T.project(x, y, c.s, this.sd); const d = this.sd.d, m = 3.1 + 1.4 * Math.max(0, Math.abs(c.d) - 2.4); if (Math.abs(d) > m) {
       // not nearer to the car for that: along the road instead, at the same distance
-      const r = Math.hypot(x - c.x, y - c.y), e = Math.sign(d) * m, along = Math.sqrt(Math.max(r * r - (e - c.d) ** 2, 0)), way = this.sd.s - c.s; T.toWorld(clamp(c.s + (way > .5 ? along : -along), 0, T.length), e, w); x = w.x; y = w.y;
+      const r = Math.hypot(x - c.x, y - c.y), e = Math.sign(d) * m, along = Math.sqrt(Math.max(r * r - (e - c.d) ** 2, 0)), way = this.sd.s - c.s; T.toWorld(T.within(c.s + (way > .5 ? along : -along)), e, w); x = w.x; y = w.y;
     }
     const z = c.z + .9; T.solidsNear(x, y, .6, this.near); for (const q of this.near) { if (q.kind !== 'fixed' || q.top < z) continue; const dx = x - q.x, dy = y - q.y, l = Math.hypot(dx, dy) || 1, u = q.r + .6 - l; if (u > 0) { x += dx / l * u; y += dy / l * u; } }
     if (free > 0) { x += (gx - x) * free; y += (gy - y) * free; }
@@ -200,7 +213,7 @@ export class Cameras {
   }
 
   private trackside(c: CarState, q: Shot, dt: number, fresh: boolean, k: number, still: boolean, way: number) {
-    const V = this.view, C = V.car, u = clamp((c.s - Math.max(q.from, START)) / (Math.min(q.to, FINISH + 60) - Math.max(q.from, START)), 0, 1), e = sst(0, 1, u), on = (x: number, y: number, z: number) => { const w = this.w; w.x = C[0] * x + C[4] * y + C[8] * z + C[12]; w.y = C[1] * x + C[5] * y + C[9] * z + C[13]; w.z = C[2] * x + C[6] * y + C[10] * z + C[14]; }, n = (f: number, s: number) => vnoise(this.time * f, s * 3.7, 60 + s), T = this.track, mixN = (a: number, b: number | undefined, t: number) => b === undefined ? a : a + (b - a) * t;
+    const V = this.view, C = V.car, F = this.track.finish, B = this.track.start, u = clamp((c.s - Math.max(q.from, B)) / (Math.min(q.to, F + 60) - Math.max(q.from, B)), 0, 1), e = sst(0, 1, u), on = (x: number, y: number, z: number) => { const w = this.w; w.x = C[0] * x + C[4] * y + C[8] * z + C[12]; w.y = C[1] * x + C[5] * y + C[9] * z + C[13]; w.z = C[2] * x + C[6] * y + C[10] * z + C[14]; }, n = (f: number, s: number) => vnoise(this.time * f, s * 3.7, 60 + s), T = this.track, mixN = (a: number, b: number | undefined, t: number) => b === undefined ? a : a + (b - a) * t;
     if (q.kind === 'clamp') { const o = this.inCar; lookAt(q.x!, q.y!, q.z!, q.aim![0], q.aim![1], q.aim![2], 0, o); const h = 1 + 1.6 * Math.min(Math.abs(c.az), 16) / 16; nudge(o, .0012 * n(9, 1) * h, .0010 * n(8, 2) * h, .0022 * n(11, 3) * h, .0030 * n(12, 4) * h, .0022 * n(10, 6) * h + .025 * this.thrown[0] * k, .0030 * n(9, 7) * h - .05 * this.thrown[1] * k); mul(C, o, V.matrix); V.inCar = o; V.fov = q.fov; return; }
     if (q.kind === 'poster') {
       // to and fro on an arc around the car, never the same way twice, so slowly that one hardly sees it move
@@ -217,7 +230,7 @@ export class Cameras {
     }
     // moving cameras have weight, all of them have an operator who is a little late; the one on a tripod aims ahead of the car for that
     const S = this.smooth; if (q.kind !== 'stand') { if (fresh) { S.x = x; S.y = y; S.z = z; } const a = 1 - Math.exp(-dt / (q.kind === 'drone' ? .28 : .06)), b = 1 - Math.exp(-dt / .12); S.x += (x - S.x) * a + c.vx * dt * way * (1 - a); S.y += (y - S.y) * a + c.vy * dt * way * (1 - a); S.z += (z - S.z) * b; x = S.x; y = S.y; z = S.z + .012 * n(1.3, 9); }
-    if (q.aim) on(q.aim[0], q.aim[1], q.aim[2]); else on(0, .5, .62); const lead = q.kind === 'stand' ? .10 : 0; let ax = this.w.x + c.vx * lead, ay = this.w.y + c.vy * lead, az = this.w.z; if (q.kind === 'drone') { const s = Math.min(c.s + 6 + 22 * e, T.length); T.toWorld(s, 0, this.w); ax = ax * .4 + this.w.x * .6; ay = ay * .4 + this.w.y * .6; az = az * .4 + this.w.z * .6; }
+    if (q.aim) on(q.aim[0], q.aim[1], q.aim[2]); else on(0, .5, .62); const lead = q.kind === 'stand' ? .10 : 0; let ax = this.w.x + c.vx * lead, ay = this.w.y + c.vy * lead, az = this.w.z; if (q.kind === 'drone') { const s = T.within(c.s + 6 + 22 * e); T.toWorld(s, 0, this.w); ax = ax * .4 + this.w.x * .6; ay = ay * .4 + this.w.y * .6; az = az * .4 + this.w.z * .6; }
     const dx = ax - x, dy = ay - y, dz = az - z, h = Math.hypot(dx, dy), A = Math.atan2(dx, dy), E = Math.atan2(dz, h), near = Math.hypot(h, dz); if (fresh) { this.aimA.set(A); this.aimE.set(E); this.shock = 0; } const hz = (q.kind === 'stand' ? 2.3 : 3.2) * (near < 9 ? 1 + 1.2 * (1 - near / 9) : 1), a = this.aimA.step(this.aimA.x + turn(this.aimA.x, A), hz, .85, dt), b = this.aimE.step(E, hz, .85, dt);
     if (still) this.shock *= Math.exp(-dt * 3); else this.shock = Math.exp(-((near / 5) ** 2)) * Math.min(Math.hypot(c.vx, c.vy) / 25, 1); const j = (.0022 + .0045 * this.shock) * (q.kind === 'stand' ? 1 : .6) * Math.max(k, .25), aa = a + j * (n(.7, 1) + .4 * n(1.9, 2) + .13 * n(4.3, 3)), bb = b + j * .8 * (n(.8, 4) + .4 * n(2.1, 5) + .13 * n(4.7, 6));
     lookAt(x, y, z, x + Math.sin(aa) * Math.cos(bb), y + Math.cos(aa) * Math.cos(bb), z + Math.sin(bb), j * .5 * n(.9, 7), V.matrix); V.fov = mixN(q.fov, q.fov2, q.fov2 === undefined ? 0 : sst((q.near ?? 10) * 3.2, q.near ?? 10, near));

@@ -1,5 +1,5 @@
 // Things beside the road: marker posts, snow poles, tape, arrow boards, signs, fences, culverts, timber. Data: pipeline/stage/make_props.py (docs/stage.md). Comes after SHARED_GROUND.
-struct PropsNode { lo: vec4f, size: vec4f }                                // box of 50 m of the stage, world
+struct PropsNode { lo: vec4f, size: vec4f }                                // box of 50 m of the stage, world; lo.w = s where the counting begins (a cell of a map, else 0)
 struct PropsPiece { foot: vec4f, a: vec4f, b: vec4f, c: vec4f }            // something that the car can knock over: foot at rest (world), w = 1 when it has moved; rows of its turn about the foot, w = how far the foot has moved
 @group(2) @binding(0) var propsSampler: sampler;
 @group(2) @binding(1) var propsBase: texture_2d<f32>;
@@ -56,7 +56,7 @@ fn props_way(k: PropsPiece) -> vec3f { if (k.foot.w == 0) { return vec3f(0); } r
   }
   if (V.kind == 1) { let below = dot(V.mirrorClip.xyz, rel + V.cam) + V.mirrorClip.w; if (below < 0) { rel -= V.mirrorClip.xyz * below; } }
   o.pos = V.viewProj * vec4f(rel, 1); if (o.k.x < .05) { o.pos = vec4f(0, 0, -1, 1); }
-  o.rel = rel; o.n = n; o.t = vec4f(t, v.tan.z); o.uv = v.uv; o.place = vec3f(f32(v.at.x) * .05, f32(v.at.y) * .005, height); o.level = f32(v.at.w) * .01; return o;
+  o.rel = rel; o.n = n; o.t = vec4f(t, v.tan.z); o.uv = v.uv; o.place = vec3f(f32(v.at.x) * .05 + box.lo.w, f32(v.at.y) * .005, height); o.level = f32(v.at.w) * .01; return o;
 }
 
 /** Noise whose values are spread evenly in every 3 x 3 pixels, the size of the window that the anti-aliasing looks at. */

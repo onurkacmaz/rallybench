@@ -12,8 +12,8 @@ import { CAR, type CarParams } from '../physics/params.ts';
 
 /** Form of the record. */
 export const FORMAT = 1;
-/** longest record that anybody has to read, characters; longest run, steps (15 minutes) */
-export const LONGEST = 160000, MOST = 480 * 900;
+/** longest record that anybody has to read, characters; longest run, steps (45 minutes: a stage of 17 km in the snow) */
+export const LONGEST = 900000, MOST = 480 * 2700;
 
 const seen = new WeakMap<Track, Map<CarParams, number>>();
 /** Fingerprint of the physics and of the stage, 0 … 65535: the end of a short wild drive (two pieces of three seconds, on the road and into the trees). A run can only be checked by a game with the same number; every change of the car changes it by itself. */

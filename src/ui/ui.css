@@ -379,6 +379,15 @@
 .map .out { stroke: var(--faint); stroke-width: 3; }
 .map .done { stroke: var(--sign); stroke-width: 3.6; }
 .map .car { position: absolute; left: .1rem; top: .1rem; width: .15rem; height: .15rem; margin: -.075rem; border-radius: 50%; background: var(--sign); box-shadow: 0 0 0 .025rem var(--ink); }
+/* a place whose roads never end: a small map that turns with the car, and all of it on a key */
+.hud.rolls .map { top: 3.06rem; } .hud.rolls .togo { margin: 0; }
+.roll { right: .52rem; top: .42rem; width: 2.5rem; height: 2.5rem; display: none; }
+.hud.rolls .roll { display: block; }
+.roll canvas { width: 100%; height: 100%; display: block; }
+.hud > .atlas { left: 50%; top: 50%; width: 10.4rem; height: 8.9rem; margin: -4.45rem 0 0 -5.2rem; display: none; background: rgba(11, 14, 13, .82); border-radius: .08rem; visibility: visible; z-index: 3; }
+.hud > .atlas.on { display: block; }
+.atlas canvas { width: 100%; height: 100%; display: block; }
+.atlas span { position: absolute; left: .24rem; bottom: .16rem; font-size: .2rem; font-weight: 500; color: var(--dim); }
 .togo { display: block; margin: .02rem .1rem 0; text-align: right; font-size: .23rem; }
 
 .tape { height: .17rem; background: var(--tape); }

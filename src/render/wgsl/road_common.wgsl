@@ -13,7 +13,7 @@ override REF: f32 = 0;                                                     // 1 
 @group(2) @binding(5) var tileColor: texture_2d_array<f32>;                // layers T_*: colour, height (gravel, needles: rank)
 @group(2) @binding(6) var tileShape: texture_2d_array<f32>;                //   slope u, slope v, height
 @group(2) @binding(7) var noiseTex: texture_2d_array<f32>;                 // layers N_*
-struct RoadChunk { origin: vec3f, s0: f32, s1: f32, radius: f32, pad: vec2f }
+struct RoadChunk { origin: vec3f, s0: f32, s1: f32, radius: f32, pad: vec2f }                    // pad.x = 1: the metres along the road count from s0 (maps)
 @group(2) @binding(8) var<storage, read> roadChunks: array<RoadChunk>;
 @group(2) @binding(9) var<storage, read> landChunks: array<vec4f>;         // five per chunk, the rows of land.pack
 @group(2) @binding(10) var trackTex: texture_2d<f32>;                      // what the tyres have done, see outside_tracks.wgsl

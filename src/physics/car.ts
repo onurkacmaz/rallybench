@@ -164,7 +164,7 @@ export class Car {
     // ---- move
     pos[0] += vel[0] * DT; pos[1] += vel[1] * DT; pos[2] += vel[2] * DT;
     { const q = this.q, h = DT / 2, x = q[0], y = q[1], z = q[2], w = q[3], a = rot[0] * h, b = rot[1] * h, e = rot[2] * h, X = x + w * a + y * e - z * b, Y = y + w * b + z * a - x * e, Z = z + w * e + x * b - y * a, W = w - x * a - y * b - z * e, n = 1 / Math.sqrt(X * X + Y * Y + Z * Z + W * W); q[0] = X * n; q[1] = Y * n; q[2] = Z * n; q[3] = W * n; } this.matrix();
-    g.project(pos[0], pos[1], this.s, this.sd); this.s = this.sd.s; this.d = this.sd.d;
+    g.project(pos[0], pos[1], this.s, this.sd); if (g.choose(pos[0], pos[1], this.sd)) this.ws.fill(this.sd.s); this.s = this.sd.s; this.d = this.sd.d;                  // on a map: into another road
     { const k = 1 - exp(-DT * 2 * Math.PI * 14), A = this.acc; A[0] += (clamp(aX, -60, 60) - A[0]) * k; A[1] += (clamp(aY, -60, 60) - A[1]) * k; A[2] += (clamp(aZ, -60, 60) - A[2]) * k; }
 
     // ---- in the air?

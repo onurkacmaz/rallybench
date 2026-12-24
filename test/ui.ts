@@ -32,7 +32,7 @@ const ui = new UI(document.body, settings, { start: () => { log.push('start'); g
 Object.assign(win, { ui, hud, car, go }); if (q.has('touch')) ui.el.dataset.input = 'touch';
 
 const track = await loadPack('/assets/stage/track.pack'), [x, y, z] = await Promise.all(['x', 'y', 'z'].map(k => track.get(k))) as Float32Array[];
-if (screen_ !== 'loading' || !q.has('unknown')) ui.setTrack(x, y, z, track.meta.length);
+if (screen_ !== 'loading' || !q.has('unknown')) ui.setTrack({ x, y, z, length: track.meta.length, start: 10, finish: 1500, splits: [.25, .5, .75], all: null });
 if (screen_ === 'loading') { ui.loading(+(q.get('p') ?? .42), q.get('step') ?? 'Trees', q.get('detail') ?? undefined); if (q.has('pad')) dispatchEvent(new Event('gamepadconnected')); }
 else if (screen_ === 'unsupported') ui.unsupported();
 else if (screen_ === 'lost') ui.deviceLost();

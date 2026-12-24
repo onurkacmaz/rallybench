@@ -50,4 +50,5 @@ export function physicsFor(car: CarParams, w: WeatherSpec): CarParams {
   if (!p) of.set(w.id, p = { ...car, water: car.water * g.water, climate: w.number, tarmac: on(car.tarmac, CAR.tarmac, g.tarmac), dirt: on(car.dirt, CAR.dirt, g.dirt), soft: on(car.soft, CAR.soft, g.soft) }); return p;
 }
 /** Name of the list of times and of the best run that this computer keeps: every car, every weather and every place by itself. The names from before there were weathers and places stay. */
-export const sheetOf = (car: string, weather: string, place = 'trollvei') => [car, ...(weather === 'film' ? [] : [weather]), ...(place === 'trollvei' ? [] : [place])].join('.');
+/** long: the stage of a map, 17 km instead of the 1.5 km that the same places had before. */
+export const sheetOf = (car: string, weather: string, place = 'trollvei', long = false) => [car, ...(weather === 'film' ? [] : [weather]), ...(place === 'trollvei' ? [] : [place]), ...(long ? ['long'] : [])].join('.');

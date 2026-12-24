@@ -99,7 +99,7 @@ fn pose(t: Throw, survey: u32, s: Start, age: f32, h: u32) -> Pose {
   let speed = length(v.xy); let way = v.xy / max(speed, 1e-4); let brake = (.55 + 2 * soft) * FALL; let T = speed / brake; let at = clamp(age - began, 0, T); rate *= .5;
   if (age >= began) { let q = p.xy + way * (at * (speed - .5 * brake * at)); o.p = vec3f(q, ground_at(t, survey, q).z + s.low); o.v = vec3f(way * (speed - brake * at), 0); }
   whole += rate * T * .5; gone += rate * at * (1 - .5 * at / max(T, 1e-4)); o.left = whole - gone; o.since = age - began - T;
-  let end = ground_at(t, survey, p.xy + way * (.5 * speed * T)); o.up = normalize(vec3f(-end.slope, 1)); o.inside = end.inside; let here = ground_at(t, survey, o.p.xy); o.sd = here.sd; o.height = max(o.p.z - here.z, 0); return o;
+  let end = ground_at(t, survey, p.xy + way * (.5 * speed * T)); o.up = normalize(vec3f(-end.slope, 1)); o.inside = end.inside; let here = ground_at(t, survey, o.p.xy); o.sd = select(here.sd, o.p.xy, town()); o.height = max(o.p.z - here.z, 0); return o;
 }
 
 /** A piece never lies quite flat: by how much it is tilted, rad, and how high its middle is then, so that no end of it is in the ground. */

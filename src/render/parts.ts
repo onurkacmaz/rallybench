@@ -15,6 +15,8 @@ export interface FrameInput {
   sun: number; sunDir: Vec3; sunColor: Vec3; sky: number; fog: number; rain: number;
   /** water on road and ground (0 = dry, 1 = film), falling snow, snow that lies; none = the wet road of the film */
   wet?: number; flakes?: number; cover?: number; /** water on the windows while no rain falls, 1 = film, 0 = dry glass */ damp?: number; /** how thick the mist of the evening gets in low places, see mist_level() in ambient.wgsl; .9 = film */ mist?: number; /** 1 = the low sun of the evening shines, with its sky, its light and its mist; default: by its direction, as in the film */ late?: number;
+  /** only in the city: how brightly the street lamps burn, and windows and signs, 0 … 1 */
+  town?: [number, number];
   /** strength of the haze in front of the sun: .8 in the cockpit shot of the film, .45 at its end */
   haze?: number; wind: Vec3;
   /** car space to world, speed in m/s, place on the stage */

@@ -170,4 +170,12 @@ export interface HudState {
   dip?: number;
   result: RunResult | null;
   fps: number;
+  /** where the car is, for the map: world metres and heading */
+  x?: number; y?: number; yaw?: number;
+}
+
+/** The roads of a map as lines, for the interface: world metres. */
+export interface MapView {
+  roads: { x: ArrayLike<number>; y: ArrayLike<number>; /** metres */ wide: number }[]; stage: { x: ArrayLike<number>; y: ArrayLike<number> };
+  areas: { x: ArrayLike<number>; y: ArrayLike<number>; kind: 'block' | 'water' | 'park' | 'square' }[]; marks: { x: number; y: number; kind: 'start' | 'split' | 'finish' | 'place'; name?: string }[];
 }

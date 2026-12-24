@@ -9,15 +9,16 @@ import { Track } from '../world/track';
 import code from './wgsl/props.wgsl?raw';
 
 /** opaque = boards, posts, timber; thin = round sticks; tape = two-sided ribbons; wire = fence wires, only near the camera of the picture */
-type Kind = 'opaque' | 'thin' | 'tape' | 'wire';
-interface Draw { kind: Kind; lod: number; first: number; count: number; /** stretch of the road, filled in by load */ node: number }
+export type Kind = 'opaque' | 'thin' | 'tape' | 'wire';
+export interface Draw { kind: Kind; lod: number; first: number; count: number; /** stretch of the road, filled in by load */ node: number; /** number of its first vertex, 0 = the whole buffer counts */ base?: number }
 interface PropsMeta { nodes: { name: string; lo: number[]; size: number[]; draws: Draw[] }[]; lodDistance: number; wireDistance?: number; pieceTypes: string[]; atlas: number }
 /** Something that the car can knock over. */
 export interface Piece { /** index in Track.solids */ solid: number; type: string; /** place on the ground and height, metres */ x: number; y: number; z: number; height: number; /** half of its width; upper end seen from the foot; direction of the width */ half: number; top: number[]; side: number[] }
 
 const A = (format: GPUVertexFormat, offset: number, shaderLocation: number): GPUVertexAttribute => ({ format, offset, shaderLocation });
 const BUFFERS: GPUVertexBufferLayout[] = [{ arrayStride: 20, attributes: [A('uint16x4', 0, 0), A('snorm16x2', 8, 1), A('snorm8x4', 12, 2), A('unorm16x2', 16, 3)] }, { arrayStride: 8, attributes: [A('sint16x4', 0, 4)] }];
-const KINDS: Kind[] = ['opaque', 'thin', 'tape', 'wire'], ROW = 16, PIECE = 12;
+const KINDS: Kind[] = ['opaque', 'thin', 'tape', 'wire'];
+export const ROW = 16, PIECE = 12;
 
 // ---------------------------------------------------------------- flight of things that were hit
 const HZ = 240, PER = 4, G = 9.81;                                         // steps per second, steps per stored picture
@@ -96,30 +97,35 @@ const matrix = ([x, y, z, w]: number[]) => [1 - 2 * (y * y + z * z), 2 * (x * y 
 interface Thrown { solid: number; t0: number; flight: Flight; /** place of the car at that moment */ x: number; y: number; moves: boolean }
 
 export class Props implements WorldPart {
-  readonly name = 'props'; ready = false; private module: GPUShaderModule; private layout: GPUBindGroupLayout; private group!: GPUBindGroup; private meta!: PropsMeta; private vb!: GPUBuffer; private at!: GPUBuffer; private ib!: GPUBuffer; private pipes = new Map<string, GPURenderPipeline>(); private lists = new Map<WorldView, Draw[]>(); private sets = new Map<WorldView, { format: WorldView['format']; face: WorldView['frontFace']; of: Partial<Record<Kind, GPURenderPipeline>> }>();
-  private poses = new Float32Array(ROW); private poseBuf!: GPUBuffer; private from = Infinity; private to = -1; private rows = new Map<number, number>();
+  readonly name = 'props'; ready = false; private module: GPUShaderModule; protected layout: GPUBindGroupLayout; protected group!: GPUBindGroup; protected meta!: PropsMeta; protected vb!: GPUBuffer; protected at!: GPUBuffer; protected ib!: GPUBuffer; private pipes = new Map<string, GPURenderPipeline>(); protected lists = new Map<WorldView, Draw[]>(); private sets = new Map<WorldView, { format: WorldView['format']; face: WorldView['frontFace']; of: Partial<Record<Kind, GPURenderPipeline>> }>();
+  protected poses = new Float32Array(ROW); protected poseBuf!: GPUBuffer; protected from = Infinity; protected to = -1; private rows = new Map<number, number>();
   /** everything that can fall */
   readonly pieces: Piece[] = [];
   /** things that lie or fly at the moment; all hits of the last run, so that the replay can be wound to and fro */
-  private thrown = new Map<number, Thrown>(); private memory: Thrown[] = []; private clock = 0; private last = NaN; private lx = 0; private ly = 0; private fresh = true; private wound = false; private pose = new Float32Array(16);
+  protected thrown = new Map<number, Thrown>(); private memory: Thrown[] = []; private clock = 0; private last = NaN; private lx = 0; private ly = 0; private fresh = true; private wound = false; private pose = new Float32Array(16);
   /** stretches of the road from which something has been thrown: their boxes do not hold any more */
   private loose = new Set<number>();
   /** triangles in the last picture, for tests */
   triangles = 0;
 
-  constructor(private R: Renderer) {
+  constructor(protected R: Renderer) {
     const { tex, smp, sto } = entry, F = 2; this.layout = layoutOf(R.gpu, 'props', [{ ...smp(0), visibility: F }, tex(1, 'float', '2d', F), tex(2, 'float', '2d', F), tex(3, 'float', '2d', F), sto(4), sto(5)]); this.module = shader(R.gpu.device, SHARED_GROUND + '\n' + code, 'props');
   }
 
+  protected images(loader: Loader) { const image = async (n: string, kind: 'color' | 'data' | 'normal') => this.R.textures.image(await loader.bytes(`stage/props_${n}.avif`), { kind, label: 'props ' + n }); return Promise.all([image('base', 'color'), image('nrm', 'normal'), image('orm', 'data')]); }
   async load(loader: Loader) {
-    const d = this.R.gpu.device, U = GPUBufferUsage, T = this.R.textures, image = async (n: string, kind: 'color' | 'data' | 'normal') => T.image(await loader.bytes(`stage/props_${n}.avif`), { kind, label: 'props ' + n }), p = await loader.pack<PropsMeta>('stage/props.pack'), m = this.meta = p.meta;
-    const [vb, wh, ib, pc, base, nrm, orm] = await Promise.all([p.bytes('vb'), p.bytes('wh'), p.bytes('ib'), p.get<Float32Array>('pieces'), image('base', 'color'), image('nrm', 'normal'), image('orm', 'data')]);
+    const d = this.R.gpu.device, U = GPUBufferUsage, p = await loader.pack<PropsMeta>('stage/props.pack'), m = this.meta = p.meta;
+    const [vb, wh, ib, pc, images] = await Promise.all([p.bytes('vb'), p.bytes('wh'), p.bytes('ib'), p.get<Float32Array>('pieces'), this.images(loader)]);
     this.vb = bufferOf(d, vb, U.VERTEX, 'props vertices'); this.at = bufferOf(d, wh, U.VERTEX, 'props places'); this.ib = bufferOf(d, ib, U.INDEX, 'props indices');
     const nodes = new Float32Array(m.nodes.length * 8); m.nodes.forEach((n, i) => { nodes.set(n.lo, i * 8); nodes.set(n.size, i * 8 + 4); for (const q of n.draws) q.node = i; });
     const n = pc.length / PIECE; this.poses = new Float32Array(Math.max(1, n + 1) * ROW); this.pieces.length = 0; this.rows.clear();                       // one row more than pieces: the last one looks for its neighbour
     for (let i = 0; i < n; i++) { const q = pc.subarray(i * PIECE, (i + 1) * PIECE), solid = Math.round(q[3]), top = Array.from(q.subarray(6, 9)); this.pieces.push({ solid, type: m.pieceTypes[q[4]] ?? '', x: q[0], y: q[1], z: q[2], height: len(top[0], top[1], top[2]), half: q[5], top, side: Array.from(q.subarray(9, 12)) }); this.rows.set(solid, i); this.poses.set([q[0], q[1], q[2], 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0], i * ROW); }
     this.poseBuf = bufferOf(d, this.poses, U.STORAGE, 'props poses');
-    const sampler = d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 }), list: GPUBindingResource[] = [sampler, base.createView(), nrm.createView(), orm.createView(), { buffer: bufferOf(d, nodes, U.STORAGE, 'props nodes') }, { buffer: this.poseBuf }];
+    await this.finish(images, bufferOf(d, nodes, U.STORAGE, 'props nodes'));
+  }
+  /** The bind group and the shaders of the main view. */
+  protected async finish(images: GPUTexture[], nodes: GPUBuffer) {
+    const d = this.R.gpu.device, sampler = d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 8 }), list: GPUBindingResource[] = [sampler, ...images.map(t => t.createView()), { buffer: nodes }, { buffer: this.poseBuf }];
     this.group = d.createBindGroup({ layout: this.layout, label: 'props', entries: list.map((resource, binding) => ({ binding, resource })) });
     try { await Promise.all(KINDS.map(async k => this.pipes.set(this.key(k, this.R.main), await d.createRenderPipelineAsync(this.descriptor(k, this.R.main))))); this.ready = true; } catch (e) { console.error('props:', String(e)); }
   }
@@ -142,7 +148,7 @@ export class Props implements WorldPart {
     // the clock of the car starts again when it is put back on the road: ours goes on, unless this is another run
     if (Math.abs(d) > .5) { if (way > 60 || (d < 0 && c.s < 12)) { this.reset(); d = 0; } else d = Math.sign(-d) * i.dt; } else if (d < -1e-4 || d > 2.5 * i.dt + .002) this.wound = true; if (this.last !== this.last) this.clock = c.t; this.last = c.t; this.lx = c.x; this.ly = c.y; this.clock += d; const now = this.clock;
     for (const e of i.events ?? []) {
-      if (e.type !== 'hit' || e.solid === undefined || !this.rows.has(e.solid) || this.thrown.has(e.solid)) continue; const age = clamp(c.t - e.t, 0, .2), v: [number, number, number] = [e.vx ?? c.vx, e.vy ?? c.vy, e.vz ?? c.vz], old = this.memory.find(q => q.solid === e.solid && q.flight.hit.t === e.t && q.flight.hit.v[0] === v[0]);
+      if (e.type !== 'hit' || e.solid === undefined || !this.piece(e.solid) || this.thrown.has(e.solid)) continue; const age = clamp(c.t - e.t, 0, .2), v: [number, number, number] = [e.vx ?? c.vx, e.vy ?? c.vy, e.vz ?? c.vz], old = this.memory.find(q => q.solid === e.solid && q.flight.hit.t === e.t && q.flight.hit.v[0] === v[0]);
       if (old) { old.t0 = now - age; old.moves = true; this.thrown.set(e.solid, old); continue; } if (this.fresh) { this.memory.length = 0; this.fresh = false; }
       const x = c.x - v[0] * age, y = c.y - v[1] * age, q: Thrown = { solid: e.solid, t0: now - age, flight: new Flight(this.piece(e.solid)!, { solid: e.solid, t: e.t, v }, { x, y, z: c.z - v[2] * age, yaw: c.yaw - c.yawRate * age, v, age: 0 }), x, y, moves: true }; this.memory.push(q); this.thrown.set(e.solid, q);
     }
@@ -173,6 +179,6 @@ export class Props implements WorldPart {
 
   draw(pass: GPURenderPassEncoder, v: WorldView) {
     const L = this.lists.get(v); if (!this.ready || !L?.length) return; pass.setBindGroup(1, v.around); pass.setBindGroup(2, this.group); pass.setVertexBuffer(0, this.vb); pass.setVertexBuffer(1, this.at); pass.setIndexBuffer(this.ib, 'uint32');
-    for (const k of KINDS) { let set = false; for (const draw of L) { if (draw.kind !== k) continue; if (!set) { pass.setPipeline(this.pipe(k, v)); set = true; } pass.drawIndexed(draw.count, 1, draw.first, 0, draw.node); } }
+    for (const k of KINDS) { let set = false; for (const draw of L) { if (draw.kind !== k) continue; if (!set) { pass.setPipeline(this.pipe(k, v)); set = true; } pass.drawIndexed(draw.count, 1, draw.first, draw.base ?? 0, draw.node); } }
   }
 }

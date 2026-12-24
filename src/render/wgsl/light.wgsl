@@ -9,8 +9,12 @@ fn soft_read(p: vec3f) -> Soft {
 }
 /** The same place as in ambient_fetch(). */
 fn soft_fetch(sd: vec2f, height: f32) -> Soft {
+  if (town()) { let c = town_cube(sd, height); let S = (c.xp + c.xn + c.yp + c.yn) * .25; let m = (c.zp + c.zn) * .5 - S; let e = S + m * .3333; let k = 1 / max(lum(e), 1e-6); return Soft(e, vec4f(lum(c.xp - c.xn) * .5 * k, lum(c.yp - c.yn) * .5 * k, lum(c.zp - c.zn) * .5 * k, lum(m) * k), vec2f(0)); }
+  if (!mapped()) { return soft_old(sd, height, 0); } let q = strip_at(sd); var a = soft_old(q.a, height, q.ta); if (q.w <= 0) { return a; } let b = soft_old(q.b, height, q.tb); a.e = mix(a.e, b.e, q.w); a.g = mix(a.g, b.g, q.w); a.tint = mix(a.tint, b.tint, q.w); return a;
+}
+fn soft_old(sd: vec2f, height: f32, turn: f32) -> Soft {
   let w = evening(); let z = min(log2(1.0 + max(height - A.h.x, 0.0) * A.h.y) * A.h.z, A.h.w) * A.hs.x + A.hs.y; if (w >= 1) { var s = soft_read(vec3f(evening_uv(sd), z)); s.e *= F.sky; return s; }
-  var s = soft_read(vec3f(volume_uv(sd), z));
+  var s = soft_read(vec3f(volume_uv(sd), z)); if (turn != 0) { let k = cos(turn); let q = sin(turn); s.g = vec4f(s.g.x * k + s.g.y * q, s.g.y * k - s.g.x * q, s.g.zw); }
   if (F.sun > w) {                                                          // bright clouds around the first sun: on the three sides that look at it
     let d = F.sunDir; let k = 1 - s.g.w * .3333; let v = clamp(s.e.g * (vec3f(k, k, k + s.g.w) + sign(d) * s.g.xyz) * vec3f(5, 5, 2.5), vec3f(0), vec3f(1)); let G = abs(d) * v * v * sqrt(v);
     let l = sun_tint() * (haze() * .174); let old = lum(s.e); s.e += l * ((G.x + G.y + G.z) / 6); let r = .5 / max(lum(s.e), 1e-5); s.g = s.g * (old * 2 * r) + vec4f(sign(d) * G, G.z - .5 * (G.x + G.y)) * (lum(l) * r);

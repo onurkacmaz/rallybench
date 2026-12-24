@@ -7,6 +7,7 @@ import { Flag, Txt, h, markup } from './dom';
 import { bend } from './drawings';
 import { clock, delta, distance, speed, type Units } from './format';
 import type { Place, StageMap } from './map';
+import { RollMap } from './roll';
 import { hint } from './widgets';
 
 const DARK = 10, REV0 = 2000, REV1 = 5200;                                                              // rev bar: 10 plain segments up to the first shift light, then the 10 lights of the dash
@@ -28,7 +29,7 @@ export class Hud {
   private note = h('div', 'note'); private nOn = new Flag(this.note, 'on'); private nLeft = new Flag(this.note, 'left'); private nTight = new Flag(this.note, 'tight'); private nPlain = new Flag(this.note, 'plain'); private nGrade = new Txt(); private nText = new Txt(); private nNext = new Txt(); private nDist = new Txt(); private bar = h('i'); private arrow = markup('<svg class="arrow" viewBox="0 0 100 100"></svg>'); private drawn = -1; private lastBar = -1; private text = '';
   // map
   private free = new Flag(this.el, 'free'); private dip = h('div', 'dip'); private dark = 0;
-  private map = h('div', 'map'); private car = h('i', 'car'); private togo = new Txt(); private stage: StageMap | null = null; private pos: Place = { x: 0, y: 0, a: 0 }; private lastS = -1; private done: SVGPathElement | null = null; private doneAt = -1;
+  private roll = new RollMap(); private rolls = new Flag(this.el, 'rolls'); private map = h('div', 'map'); private car = h('i', 'car'); private togo = new Txt(); private stage: StageMap | null = null; private pos: Place = { x: 0, y: 0, a: 0 }; private lastS = -1; private done: SVGPathElement | null = null; private doneAt = -1;
   // drift mode
   private drift = h('div', 'drift'); private dOn = new Flag(this.drift, 'on'); private dShow = new Flag(this.drift, 'show'); private dLost = new Flag(this.drift, 'lost'); private dRecord = new Flag(this.drift, 'record'); private dPoints = new Txt(); private dFactor = new Txt(); private dAngle = new Txt(); private dWord = new Txt(); private needle = h('i'); private leans = 99; private sum = h('div', 'sum'); private sTotal = new Txt(); private sBest = new Txt(); private sShow = new Flag(this.sum, 'show');
   // alarm, start, replay
@@ -44,11 +45,13 @@ export class Hud {
     this.alarm.append(h('div', 'tape'), h('div', 'words', txt('big', this.aText), txt('small', this.aHelp)), h('div', 'tape')); this.map.append(this.car, txt('togo', this.togo));
     const mend = hint('Enter', 'repair', 'View'); mend.classList.add('mend'); this.keys.append(...driveHints(), mend); this.replay.append(h('b', '', 'Replay'), txt('t', this.rTime), hint('← →', 'wind', 'Stick'), hint('Space', 'hold', 'A'), hint('C', 'camera', 'X'), hint('Esc', 'time card', 'Menu'), txt('rate', this.rRate));
     this.drift.append(h('div', 'dial', this.needle, txt('deg', this.dAngle)), h('div', 'pts', txt('n', this.dPoints), txt('x', this.dFactor)), txt('word', this.dWord)); this.sum.append(h('small', '', 'Drift'), txt('total', this.sTotal), txt('top', this.sBest));
-    this.el.append(this.dip, h('div', 'shade'), h('div', 'stage', h('div', 'now', this.time.el, pen), this.split, this.bestLine), this.note, this.map, h('div', 'cluster', rev, gear, h('div', 'v', this.speed.el, txt('unit', this.unit))), this.sum, this.drift, this.alarm, this.start.el, this.keys, this.replay);
+    this.el.append(this.dip, h('div', 'shade'), h('div', 'stage', h('div', 'now', this.time.el, pen), this.split, this.bestLine), this.note, this.map, this.roll.el, h('div', 'cluster', rev, gear, h('div', 'v', this.speed.el, txt('unit', this.unit))), this.sum, this.drift, this.alarm, this.start.el, this.keys, this.replay, this.roll.big);
   }
+  /** The whole map comes and goes (key M). */
+  atlas(on = !this.roll.isOpen) { if (this.roll.there) this.roll.open(on); }
 
   setMap(m: StageMap) {
-    this.stage = m; const k = MAP / m.w, H = m.h * k; let t = '';
+    if (m.all) { this.roll.set(m.all); this.rolls.set(true); this.map.replaceChildren(this.togo.node.parentElement!); return; } this.stage = m; const k = MAP / m.w, H = m.h * k; let t = '';
     for (const s of [m.start, ...m.splits, m.finish]) { m.at(s, this.pos); const u = Math.sin(this.pos.a) * 6.5, v = Math.cos(this.pos.a) * 6.5, x = this.pos.x * k, y = this.pos.y * k; t += `<path class="tick" d="M${(x + u).toFixed(1)} ${(y - v).toFixed(1)}L${(x - u).toFixed(1)} ${(y + v).toFixed(1)}"/>`; }
     this.map.querySelector('svg')?.remove(); this.map.prepend(markup(`<svg viewBox="-10 -10 ${(MAP + 20).toFixed(1)} ${(H + 20).toFixed(1)}" style="width:${(MAP + 20) / 100}rem;height:${((H + 20) / 100).toFixed(3)}rem"><path class="under" d="${m.path(k, 0, m.length)}"/><path class="out" d="${m.path(k, m.finish, m.length)}"/><path class="line" d="${m.path(k, 0, m.finish)}"/><path class="done"/>${t}</svg>`)); this.done = this.map.querySelector('.done'); this.lastS = this.doneAt = -1;
   }
@@ -85,6 +88,7 @@ export class Hud {
       const k = MAP / this.stage.w / 100; this.lastS = at; this.stage.at(at, this.pos); this.car.style.transform = `translate(${(this.pos.x * k).toFixed(4)}rem,${(this.pos.y * k).toFixed(4)}rem)`;
       const d = Math.floor(at / 8); if (d !== this.doneAt) { this.doneAt = d; this.done!.setAttribute('d', this.stage.path(k * 100, this.stage.start, Math.max(this.stage.start, Math.min(this.stage.finish, d * 8)))); }
     }
+    if (this.roll.there) this.roll.update(s);
     this.slides(s.drift, drive); this.togo.set(distance(s.toGo, this.units));
     // alarm
     if (s.offRoad && drive) { if (this.offSince < 0) this.offSince = s.time; } else this.offSince = -1;

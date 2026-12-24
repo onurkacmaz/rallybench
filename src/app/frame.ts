@@ -67,13 +67,13 @@ export class FrameBuilder {
   readonly input: FrameInput = {
     time: 0, dt: 0, camera: mat4.create(), tanX: 1, tanY: 1, sun: 0, sunDir: [0, 1, 0], sunColor: [3.4, 2.4, 1.5], sky: 1, fog: 1, rain: 0, haze: .8, wind: [0, 0, 0], car: mat4.create(), speed: 0, sd: [0, 0], road: [0, 0, 1, 0], cockpit: true, ownEyes: false, shutter: SHUTTER.inside, lodScale: 1, state: null, events: [], cut: true, look: HERO, grain: 1, autoExposure: 1, lamps: { head: 1, aux: 1, tail: 1 },
   };
-  constructor(track: Track, private over: Overrides = {}) { this.plane = new RoadPlane(track); }
+  constructor(private track: Track, private over: Overrides = {}) { this.plane = new RoadPlane(track); }
 
   /** time = seconds of the picture (wind, water, grain), dt = since the last one, aspect = width / height, lod = coarseness of the plants. */
   build(g: Moment, st: Settings, time: number, dt: number, aspect: number, lod: number, calm = false): FrameInput {
     const i = this.input, c = g.car, w = g.weather, v = g.view, o = this.over, late = w.sunAzimuth < SECOND_SUN ? 1 : 0, S = SUNS[late], own = here().sun, az = own ? own.azimuth * RAD : w.sunAzimuth, el = own ? own.elevation * RAD : w.sunElevation, ce = Math.cos(el);
     i.time = time; i.dt = dt; mat4.copy(i.camera as Mat4, v.matrix); lensFor(v.fov, aspect, this.lens); i.tanX = this.lens.tanX; i.tanY = this.lens.tanY;
-    i.sun = o.sun ?? w.sun; i.late = late; i.sunDir[0] = Math.sin(az) * ce; i.sunDir[1] = Math.cos(az) * ce; i.sunDir[2] = Math.sin(el); i.sunColor[0] = S[0]; i.sunColor[1] = S[1]; i.sunColor[2] = S[2]; i.haze = Math.round((HAZE[0] + (HAZE[1] - HAZE[0]) * Math.min(Math.max((c.s - HAZE_FROM) / (HAZE_TO - HAZE_FROM), 0), 1)) * 100) / 100; i.sky = w.sky; i.fog = o.fog ?? w.fog; i.rain = o.rain ?? w.rain; i.wet = w.wet; i.flakes = w.flakes; i.cover = w.cover; i.damp = w.damp; i.mist = here().folder ? LOW_MIST : w.mist;
+    i.sun = o.sun ?? w.sun; i.late = late; i.sunDir[0] = Math.sin(az) * ce; i.sunDir[1] = Math.cos(az) * ce; i.sunDir[2] = Math.sin(el); i.sunColor[0] = S[0]; i.sunColor[1] = S[1]; i.sunColor[2] = S[2]; i.haze = Math.round((HAZE[0] + (HAZE[1] - HAZE[0]) * Math.min(Math.max((this.track.filmAt(c.s) - HAZE_FROM) / (HAZE_TO - HAZE_FROM), 0), 1)) * 100) / 100; i.sky = w.sky; i.fog = o.fog ?? w.fog; i.rain = o.rain ?? w.rain; i.wet = w.wet; i.flakes = w.flakes; i.cover = w.cover; i.damp = w.damp; i.mist = here().folder ? LOW_MIST : w.mist;
     // gusts: the plants bend and tremble with the wind, in the still pictures of the film they stand still
     const gust = calm ? 0 : w.wind * Math.max(.15, .62 + .34 * drift(time * .21, 1) + .22 * drift(time * .67, 2)), turn = calm ? 0 : .35 * drift(time * .13, 3); i.wind[0] = gust * (WIND[0] * Math.cos(turn) - WIND[1] * Math.sin(turn)); i.wind[1] = gust * (WIND[0] * Math.sin(turn) + WIND[1] * Math.cos(turn));
     mat4.copy(i.car, v.car); i.speed = c.speed; i.sd[0] = c.s; i.sd[1] = c.d; i.road = this.plane.update(v.matrix, c.s);

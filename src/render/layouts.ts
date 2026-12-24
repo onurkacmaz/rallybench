@@ -3,7 +3,7 @@ import type { Gpu } from '../core/gpu';
 
 const ALL = 7 /* vertex | fragment | compute */, VF = 3;
 export const HDR: GPUTextureFormat = 'rgba16float', DEPTH: GPUTextureFormat = 'depth32float'; /** movement of the cabin in the picture */ export const MOVE: GPUTextureFormat = 'rg16float';
-export const VIEW_BYTES = 512, FRAME_BYTES = 256;
+export const VIEW_BYTES = 512, FRAME_BYTES = 256, /** SunU in sun.wgsl */ SUN_BYTES = 368;
 
 const tex = (binding: number, sampleType: GPUTextureSampleType = 'float', viewDimension: GPUTextureViewDimension = '2d', visibility = ALL): GPUBindGroupLayoutEntry => ({ binding, visibility, texture: { sampleType, viewDimension } });
 const smp = (binding: number, type: GPUSamplerBindingType = 'filtering'): GPUBindGroupLayoutEntry => ({ binding, visibility: ALL, sampler: { type } });

@@ -9,6 +9,7 @@
  *
  *  Behind both ends the world goes on as its own mirror image (ends.ts): s < 0 and s > length are places like all others, for 300 m each. Only the drive of the film knows nothing of them. */
 import type { Pack } from '../core/pack.ts';
+import type { MapView } from '../types.ts';
 import { endAt, endsAt, foldS, reflect, reflectDir } from './ends.ts';
 import { cos, sin } from '../physics/num.ts';
 
@@ -38,6 +39,9 @@ export interface SurfacePoint { water: number; dirt: number; soft: number; patch
 export type SolidKind = 'fixed' | 'breaks' | 'bends';
 /** An upright cylinder. `kind`: fixed = stops a car; breaks = posts, boards, signs, fence (mass in kg); bends = bushes and young trees, drag only. */
 export interface Solid { index: number; x: number; y: number; r: number; /** world z of its top */ top: number; type: string; kind: SolidKind; mass: number }
+
+/** An upright wall between two places; t = unit vector along it, index = its solid in the list, stage = it stands there only while the stage is driven. Only the city has any (town.ts). */
+export interface Wall { index: number; ax: number; ay: number; bx: number; by: number; tx: number; ty: number; len: number; top: number; stage: boolean }
 
 /** A moment of the film's drive. Signs as in types.ts. */
 export interface RunPoint {
@@ -98,19 +102,27 @@ export class Track {
   readonly runTime: number;
   /** the stage that was loaded last, for things that only need the height of the ground */
   static last: Track | null = null;
+  /** where the clock starts and stops, metres; the splits lie at these shares of the length */
+  readonly start: number = 10; readonly finish: number = 1500; readonly splits: readonly number[] = [.25, .5, .75];
+  /** Free drive on a map: all roads count and not only the stage. The road of the film knows only one. */
+  all = false;
+  /** Is this a map with roads that never end (map.ts)? */
+  readonly endless: boolean = false;
+  /** so many metres beside a road one may drive in the free drive */ readonly wide: number = 62;
 
-  private ds: number; private n: number;
-  private X: Float32Array; private Y: Float32Array; private Z: Float32Array; private H: Float32Array; private K: Float32Array; private B: Float32Array;
-  private EL: Float32Array; private ER: Float32Array; private OP: Float32Array; private LD: Float32Array; private LV: Float32Array;
-  private road: Int16Array; private land: Int16Array; private surf: Uint8Array; private map: Int16Array;
+  // the arrays of track.pack; a map (map.ts) reads them too
+  protected ds: number; protected n: number;
+  readonly X: Float32Array; readonly Y: Float32Array; readonly Z: Float32Array; readonly H: Float32Array; readonly K: Float32Array; readonly B: Float32Array;
+  readonly EL: Float32Array; readonly ER: Float32Array; readonly OP: Float32Array; readonly LD: Float32Array; readonly LV: Float32Array;
+  readonly road: Int16Array; readonly land: Int16Array; readonly surf: Uint8Array; private sdmap: Int16Array;
   private run: Partial<Record<RunKey, Float32Array>> = {}; private wz: Float32Array | null = null; private hz = 120; private runN = 0;
   private cams: Record<string, Float32Array> = {};
-  // solids in square cells: items[start[c] … start[c + 1]]
-  private gx = 0; private gy = 0; private gw = 1; private gh = 1; private start = new Int32Array(2); private items = new Int32Array(0); private rMax = 0;
+  // solids in square cells: items[starts[c] … starts[c + 1]]
+  private gx = 0; private gy = 0; private gw = 1; private gh = 1; private starts = new Int32Array(2); private items = new Int32Array(0); private rMax = 0;
 
   constructor(meta: TrackMeta, a: Record<string, any>, runMeta: RunMeta | null, r: Record<string, any>) {
     this.meta = meta; this.length = meta.length; this.ds = meta.ds; this.n = a.x.length; this.X = a.x; this.Y = a.y; this.Z = a.z; this.H = a.head; this.K = a.k; this.B = a.bank; this.EL = a.edgeL; this.ER = a.edgeR; this.OP = a.open; this.LD = a.line_d; this.LV = a.line_v;
-    this.road = a.h_road; this.land = a.h_land; this.surf = a.surf; this.map = a.sdmap; this.runMeta = runMeta; this.runTime = runMeta?.duration ?? 0;
+    this.road = a.h_road; this.land = a.h_land; this.surf = a.surf; this.sdmap = a.sdmap; this.runMeta = runMeta; this.runTime = runMeta?.duration ?? 0;
     if (runMeta) { this.hz = runMeta.hz; this.runN = runMeta.n; this.wz = r.wz; for (const k of RUN_KEYS) this.run[k] = r[RUN[k]]; for (const k in r) if (/^(cam|fov|focus)_/.test(k)) this.cams[k] = r[k]; }
     endsAt(meta.end); this.indexSolids(a.solids); Track.last = this;
   }
@@ -136,6 +148,19 @@ export class Track {
     const a = Math.max(i - 1, 0), b = Math.min(i + 2, this.n - 1), g0 = (this.Z[j] - this.Z[a]) / ((j - a) * this.ds), g1 = (this.Z[b] - this.Z[i]) / ((b - i) * this.ds); out.slope = g0 * w + g1 * u; return out;
   }
 
+  /** Which road goes on here: on a map the car may have turned into another one. Called with the place of the car after every step; changes `at` and tells whether it did. */
+  choose(_x: number, _y: number, _at: StagePoint): boolean { return false; }
+  /** Heading of the centre line at s. */
+  heading(s: number): number { const f = clamp(foldS(s) / this.ds, 0, this.n - 1.000001), i = Math.floor(f), u = f - i; return this.H[i] + (this.H[i + 1] - this.H[i]) * u; }
+  /** The stage as the interface draws it. */
+  line() { return { x: this.X as ArrayLike<number>, y: this.Y as ArrayLike<number>, z: this.Z as ArrayLike<number>, length: this.length, start: this.start, finish: this.finish, splits: this.splits, all: this.view() }; }
+  /** The roads as lines, when there is more than the one of the stage. */
+  view(): MapView | null { return null; }
+  /** s, or the nearest place to it that the road has: on a map the road goes on everywhere. */
+  within(s: number, edge = 0): number { return clamp(s, edge, this.length - edge); }
+  /** The place on the road of the film whose weather belongs to s. */
+  filmAt(s: number): number { return s; }
+
   /** Height of the centre line profile. */
   profile(s: number): number { const f = clamp(foldS(s) / this.ds, 0, this.n - 1.000001), i = Math.floor(f), u = f - i; return this.Z[i] * (1 - u) + this.Z[i + 1] * u; }
 
@@ -154,14 +179,14 @@ export class Track {
   }
   private place = { x: 0, y: 0 };
   private find(x: number, y: number, hintS: number, out: StagePoint): StagePoint {
-    const m = this.meta.sdmap, mi = clamp(Math.round((x - m.x0) / m.step), 0, m.w - 1), mj = clamp(Math.round((y - m.y0) / m.step), 0, m.h - 1), q = 2 * (mj * m.w + mi), ms = this.map[q] * m.sUnit, md = Math.abs(this.map[q + 1] * m.dUnit);
-    const good = this.newton(x, y, hintS === hintS ? hintS : ms, out);
-    if ((!good || Math.abs(out.d) > md + 3.5) && hintS === hintS) this.newton(x, y, ms, out);       // the hint belonged to another part of the road
+    const m = this.meta.sdmap, mi = clamp(Math.round((x - m.x0) / m.step), 0, m.w - 1), mj = clamp(Math.round((y - m.y0) / m.step), 0, m.h - 1), q = 2 * (mj * m.w + mi), ms = this.sdmap[q] * m.sUnit, md = Math.abs(this.sdmap[q + 1] * m.dUnit);
+    const good = this.walk(x, y, hintS === hintS ? hintS : ms, out);
+    if ((!good || Math.abs(out.d) > md + 3.5) && hintS === hintS) this.walk(x, y, ms, out);       // the hint belonged to another part of the road
     return out;
   }
 
   /** Walks from s to the foot of the perpendicular; false if it did not arrive. */
-  private newton(x: number, y: number, s: number, out: StagePoint): boolean {
+  private walk(x: number, y: number, s: number, out: StagePoint): boolean {
     const end = this.n - 1, ds = this.ds; let d = 0, step = 1;
     for (let it = 0; it < 12; it++) {
       const f = clamp(s / ds, 0, end - 1e-6), i = Math.floor(f), u = f - i, e = s - f * ds, dh = this.H[i + 1] - this.H[i], h = this.H[i] + dh * u, sn = sin(h), cs = cos(h), px = x - (this.X[i] + (this.X[i + 1] - this.X[i]) * u), py = y - (this.Y[i] + (this.Y[i + 1] - this.Y[i]) * u);
@@ -199,16 +224,23 @@ export class Track {
   private indexSolids(a: Float32Array) {
     const n = a.length / 5; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i < n; i++) { const o = i * 5, t = this.meta.solidInfo[a[o + 4]]; this.solids.push({ index: i, x: a[o], y: a[o + 1], r: a[o + 2], top: a[o + 3], type: t.name, kind: t.kind, mass: t.mass }); x0 = Math.min(x0, a[o]); x1 = Math.max(x1, a[o]); y0 = Math.min(y0, a[o + 1]); y1 = Math.max(y1, a[o + 1]); this.rMax = Math.max(this.rMax, a[o + 2]); }
-    if (!n) return; this.gx = x0; this.gy = y0; this.gw = Math.floor((x1 - x0) / CELL) + 1; this.gh = Math.floor((y1 - y0) / CELL) + 1; const cell = (q: Solid) => Math.floor((q.y - y0) / CELL) * this.gw + Math.floor((q.x - x0) / CELL), st = this.start = new Int32Array(this.gw * this.gh + 1);
+    if (!n) return; this.gx = x0; this.gy = y0; this.gw = Math.floor((x1 - x0) / CELL) + 1; this.gh = Math.floor((y1 - y0) / CELL) + 1; const cell = (q: Solid) => Math.floor((q.y - y0) / CELL) * this.gw + Math.floor((q.x - x0) / CELL), st = this.starts = new Int32Array(this.gw * this.gh + 1);
     for (const q of this.solids) st[cell(q) + 1]++; for (let c = 1; c < st.length; c++) st[c] += st[c - 1]; const at = st.slice(), it = this.items = new Int32Array(n); for (const q of this.solids) it[at[cell(q)]++] = q.index;
   }
 
   /** All solids whose surface is closer than r to (x, y). Give the array of the last call as `out`: it is emptied and filled again. */
   solidsNear(x: number, y: number, r: number, out: Solid[] = []): Solid[] {
     out.length = 0; const R = r + this.rMax, i0 = Math.max(Math.floor((x - R - this.gx) / CELL), 0), i1 = Math.min(Math.floor((x + R - this.gx) / CELL), this.gw - 1), j0 = Math.max(Math.floor((y - R - this.gy) / CELL), 0), j1 = Math.min(Math.floor((y + R - this.gy) / CELL), this.gh - 1);
-    for (let j = j0; j <= j1; j++) for (let k = this.start[j * this.gw + i0], e = i1 >= i0 ? this.start[j * this.gw + i1 + 1] : 0; k < e; k++) { const q = this.solids[this.items[k]], dx = q.x - x, dy = q.y - y, l = r + q.r; if (dx * dx + dy * dy < l * l) out.push(q); }
+    for (let j = j0; j <= j1; j++) for (let k = this.starts[j * this.gw + i0], e = i1 >= i0 ? this.starts[j * this.gw + i1 + 1] : 0; k < e; k++) { const q = this.solids[this.items[k]], dx = q.x - x, dy = q.y - y, l = r + q.r; if (dx * dx + dy * dy < l * l) out.push(q); }
     return out;
   }
+
+  /** Walls that come nearer than r to (x, y). */
+  wallsNear(_x: number, _y: number, _r: number, out: Wall[] = []): Wall[] { out.length = 0; return out; }
+  /** Is there no wall between two places, at the height z? */
+  clear(_x0: number, _y0: number, _x1: number, _y1: number, _z: number): boolean { return true; }
+  /** Deep water: nobody gets out of there. */
+  drowned(_x: number, _y: number): boolean { return false; }
 
   // ---------------------------------------------------------------- the drive of the film
   /** The film's car t seconds after the start of its run (clamped). */

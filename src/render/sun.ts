@@ -9,7 +9,7 @@ import { here } from '../places';
 import type { Loader } from '../core/loader';
 import { shader, target } from '../core/gpu';
 import { mat4, type Mat4 } from '../core/math';
-import { DEPTH, VIEW_BYTES, entry, layoutOf } from './layouts';
+import { DEPTH, SUN_BYTES, VIEW_BYTES, entry, layoutOf } from './layouts';
 import { SHARED } from './shared';
 import type { Renderer } from './renderer';
 import type { FrameInput } from './parts';
@@ -32,15 +32,15 @@ const SHRINK = `@group(0) @binding(0) var t: texture_depth_2d; ${TRIANGLE}
 @fragment fn f(o: O) -> @builtin(frag_depth) f32 { let q = vec2i(o.p.xy) * 2; return max(max(textureLoad(t, q, 0), textureLoad(t, q + vec2i(1, 0), 0)), max(textureLoad(t, q + vec2i(0, 1), 0), textureLoad(t, q + vec2i(1, 1), 0))); }`;
 
 export class Sun {
-  readonly uniform: GPUBuffer; private f = new Float32Array(68); private meta: SunMeta | null = null;
+  readonly uniform: GPUBuffer; protected f = new Float32Array(SUN_BYTES / 4); private meta: SunMeta | null = null;
   /** number of the baked sun that belongs to the sun of this frame, -1 = none: then only the car throws a shadow */
   active = -1; /** video memory of the baked data */ bytes = 0; /** false: load() has not finished, the renderer knows nothing of this */ ready = false;
   /** Beams. strength 0 = the even haze of the film, 1 = as deep as the shadows are; steps through the air, reach in metres; most = brightest place against the film; base = softens the contrast where hardly any sun arrives; wide, fine = how much is kept of the large differences (open road, dark wood) and of the beams themselves */
   readonly beams = { strength: 1, steps: 12, far: 240, most: 2.6, sharp: 6, base: .12, wide: .2, fine: 2.8 };
-  private layout!: GPUBindGroupLayout; private pipes: Record<'march' | 'small' | 'mean' | 'blur' | 'done', GPURenderPipeline> | null = null; private bufs: GPUBuffer[] = []; private air: GPUTexture[] = []; private steps: { name: 'march' | 'small' | 'mean' | 'blur' | 'done'; out: GPUTextureView; group: GPUBindGroup }[] = []; private bound: GPUTexture | null = null;
-  private carMap!: GPUTexture; private shrink!: GPURenderPipeline; private shrinkGroup!: GPUBindGroup;
+  private layout!: GPUBindGroupLayout; protected pipes: Record<'march' | 'small' | 'mean' | 'blur' | 'done', GPURenderPipeline> | null = null; private bufs: GPUBuffer[] = []; private air: GPUTexture[] = []; private steps: { name: 'march' | 'small' | 'mean' | 'blur' | 'done'; out: GPUTextureView; group: GPUBindGroup }[] = []; private bound: GPUTexture | null = null;
+  protected carMap!: GPUTexture; private shrink!: GPURenderPipeline; private shrinkGroup!: GPUBindGroup;
 
-  constructor(private R: Renderer) { this.uniform = R.gpu.device.createBuffer({ size: 272, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST, label: 'sun' }); }
+  constructor(protected R: Renderer) { this.uniform = R.gpu.device.createBuffer({ size: SUN_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST, label: 'sun' }); }
 
   async load(loader: Loader) {
     const R = this.R, d = R.gpu.device, p = await loader.pack<SunMeta>('sun/sun.pack'), m = p.meta;
@@ -53,10 +53,10 @@ export class Sun {
   // ---------------------------------------------------------------- once
   private pipe(label: string, code: string, format: GPUTextureFormat) { const d = this.R.gpu.device, module = shader(d, code, label), depth = format === DEPTH; return d.createRenderPipelineAsync({ label, layout: 'auto', vertex: { module, entryPoint: 'v' }, fragment: { module, entryPoint: 'f', targets: depth ? [] : [{ format }] }, ...(depth ? { depthStencil: { format, depthWriteEnabled: true, depthCompare: 'always' as const } } : {}) }); }
   /** The depth map of the car goes into a texture of its own: the renderer binds that one in every pass, also in the pass that draws the original. */
-  private async car() {
+  protected async car() {
     const R = this.R, d = R.gpu.device; this.carMap = target(d, { w: CAR_MAP, h: CAR_MAP, format: DEPTH, label: 'car, seen from the sun' }); this.shrink = await this.pipe('car shadow, half size', SHRINK, DEPTH); this.shrinkGroup = d.createBindGroup({ layout: this.shrink.getBindGroupLayout(0), entries: [{ binding: 0, resource: R.car.shadow.createView() }] });
   }
-  private async shafts() {
+  protected async shafts() {
     const R = this.R, d = R.gpu.device, { tex, uni } = entry; this.layout = layoutOf(R.gpu, 'shaft', [tex(0, 'float', '2d', 2), tex(1, 'depth', '2d', 2), tex(2, 'float', '2d', 2), uni(3, false, 2), tex(4, 'float', '2d', 2)]); this.bufs = [0, 1].map(() => d.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }));
     const module = shader(d, SHARED + '\n' + shaftCode, 'shaft'), layout = d.createPipelineLayout({ bindGroupLayouts: [R.frameLayout, this.layout] }), pipe = (entryPoint: string) => d.createRenderPipelineAsync({ label: entryPoint, layout, vertex: { module, entryPoint: 'shaft_vs' }, fragment: { module, entryPoint, targets: [{ format: AIR }] } }); const [march, small, mean, blur, done] = await Promise.all(['march', 'small', 'mean', 'blur', 'done'].map(n => pipe('shaft_' + n))); this.pipes = { march, small, mean, blur, done };
   }
@@ -87,16 +87,18 @@ export class Sun {
     const f = this.f, m = this.meta, D = i.sunDir, l = Math.hypot(D[0], D[1], D[2]) || 1; let best = -1, near = Math.cos(6 * RAD); if (!here().folder || here().sun) m?.suns.forEach((s, k) => { const c = (s.dir[0] * D[0] + s.dir[1] * D[1] + s.dir[2] * D[2]) / l; if (c > near) { near = c; best = k; } }); this.active = best; f[2] = 0;
     if (m && best >= 0) {
       const s = m.suns[best], [W, H] = m.volume.size, [hw, hh] = m.height, [gw, gh] = m.ground.size, part = (r: Four, w: number, h: number, n = 1) => [r[0] / w, r[1] / h, r[2] * n / w, r[3] / h], cut = s.fine.strips ?? 1, step = s.fine.step ?? [0, 0, 0], box = (b: Box, n = 1) => [b.box[0], b.box[1], 1 / (b.box[2] - b.box[0]), 1 / (b.box[3] - b.box[1]), ...part(b.vol, W, H, n), ...part(b.height, hw, hh, n)], B = s.fine.box, soft = 8;
-      f.set([s.right[0], s.right[1], 1, 1 / m.step, s.ahead[0], s.ahead[1], 1 / m.layers, m.look, ...box(s.fine, cut), ...box(s.wide), ...part(s.mean.vol, W, H), ...part(s.fine.ground!, gw, gh, cut), (B[2] - B[0]) / soft, (B[3] - B[1]) / soft, .5 / s.wide.vol[2], .5 / s.wide.vol[3]]); f.set([cut, step[0] / H, step[1] / hh, step[2] / gh], 64);
+      f.set([s.right[0], s.right[1], 1, 1 / m.step, s.ahead[0], s.ahead[1], 1 / m.layers, m.look, ...box(s.fine, cut), ...box(s.wide), ...part(s.mean.vol, W, H), ...part(s.fine.ground!, gw, gh, cut), (B[2] - B[0]) / soft, (B[3] - B[1]) / soft, .5 / s.wide.vol[2], .5 / s.wide.vol[3]]); f.set([cut, step[0] / H, step[1] / hh, step[2] / gh], 88);
     }
-    f.set(this.carMatrix(i), 44); f.set([CAR.half * 2, CAR.far - CAR.near, i.sun > 0 && this.R.car.car.sets.size ? 1 : 0, .8 * RAD], 60); this.R.gpu.queue.writeBuffer(this.uniform, 0, f);
+    this.shade(i, f); f.set(this.carMatrix(i), 44); f.set([CAR.half * 2, CAR.far - CAR.near, i.sun > 0 && this.R.car.car.sets.size ? 1 : 0, .8 * RAD], 60); this.R.gpu.queue.writeBuffer(this.uniform, 0, f);
   }
+  /** What a map adds: the pictures of the wood. */
+  protected shade(_i: FrameInput, _f: Float32Array) {}
   /** World to the depth map of the car, the same camera as in CarLayer.prepare. */
   private carMatrix(i: FrameInput): Mat4 {
     const D = i.sunDir, c = i.car, l = [0, 1, 2].map(k => D[0] * c[k * 4] + D[1] * c[k * 4 + 1] + D[2] * c[k * 4 + 2]), cam = mat4.lookAlong(mat4.create(), [CAR.at[0] + l[0] * CAR.from, CAR.at[1] + l[1] * CAR.from, CAR.at[2] + l[2] * CAR.from], [-l[0], -l[1], -l[2]], [0, 0, 1]), h = CAR.half;
     const m = mat4.mul(mat4.create(), mat4.ortho(mat4.create(), -h, h, -h, h, CAR.near, CAR.far), mat4.invRigid(mat4.create(), cam)); return mat4.mul(mat4.create(), m, mat4.invRigid(mat4.create(), c));
   }
-  private encodeCar(enc: GPUCommandEncoder, i: FrameInput) { if (i.sun <= 0 || !this.R.car.car.sets.size) return; const p = enc.beginRenderPass({ label: 'car shadow, half size', colorAttachments: [], depthStencilAttachment: { view: this.carMap.createView(), depthLoadOp: 'clear', depthClearValue: 0, depthStoreOp: 'store' } }); p.setPipeline(this.shrink); p.setBindGroup(0, this.shrinkGroup); p.draw(3); p.end(); }
+  protected encodeCar(enc: GPUCommandEncoder, i: FrameInput) { if (i.sun <= 0 || !this.R.car.car.sets.size) return; const p = enc.beginRenderPass({ label: 'car shadow, half size', colorAttachments: [], depthStencilAttachment: { view: this.carMap.createView(), depthLoadOp: 'clear', depthClearValue: 0, depthStoreOp: 'store' } }); p.setPipeline(this.shrink); p.setBindGroup(0, this.shrinkGroup); p.draw(3); p.end(); }
 
   /** Beams, between the world and its fog. */
   encode(enc: GPUCommandEncoder, i: FrameInput) {

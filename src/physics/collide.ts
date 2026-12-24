@@ -1,7 +1,7 @@
 /** The body against the world: trees, stones, timber and posts as upright cylinders, banks and ground as a height field.
  *
  * A contact takes away the speed into the obstacle at once (impulse) and rubs along it; what is left of an overlap is pushed out bit by bit. So a car cannot get stuck in anything, and no contact can add energy. */
-import type { Solid, StagePoint } from '../world/track.ts';
+import type { Solid, StagePoint, Wall } from '../world/track.ts';
 import { newTouch, type Touch } from '../damage/types.ts';
 import type { Car } from './car.ts';
 import { DT } from './params.ts';
@@ -23,7 +23,7 @@ const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
 const BUSH = { thin: .3, thick: 1.6, bend: 1.5, sweep: .011, turn: .2 };
 
 export class Collider {
-  private car: Car; private near: Solid[] = []; private nx = 1e9; private ny = 1e9; private sd: StagePoint = { s: 0, d: 0 };
+  private car: Car; private near: Solid[] = []; private walls: Wall[] = []; private nx = 1e9; private ny = 1e9; private sd: StagePoint = { s: 0, d: 0 };
   /** things that broke away: 1 per index of track.solids, and the list in the order in which it happened */
   readonly broken: Uint8Array; readonly brokenList: number[] = [];
   /** 0 … 1: branches against the body */
@@ -58,11 +58,11 @@ export class Collider {
     const q = this.told, f = this.onTouch; if (!f || q.dv <= 0) return; const p = this.car.p, R = this.car.R; q.solid = solid; q.r = r; q.top = top; q.x = rx; q.y = ry + p.cgY; q.z = rz + p.cgZ; q.nx = nx; q.ny = ny; q.nz = nz; q.ux = R[2]; q.uy = R[5]; q.uz = R[8]; f(q);
   }
 
-  step() { this.before.set(this.car.vel); this.solids(); this.at = -1; this.ground(); }
+  step() { this.before.set(this.car.vel); this.solids(); if (this.walls.length) this.along(); this.at = -1; this.ground(); }
 
   private solids() {
     const c = this.car, R = c.R, pos = c.pos, p = c.p; this.brush *= exp(-DT * 9);
-    if ((pos[0] - this.nx) ** 2 + (pos[1] - this.ny) ** 2 > 1) { this.nx = pos[0]; this.ny = pos[1]; c.track.solidsNear(pos[0], pos[1], 4.2, this.near); }                      // the list holds for a metre
+    if ((pos[0] - this.nx) ** 2 + (pos[1] - this.ny) ** 2 > 1) { this.nx = pos[0]; this.ny = pos[1]; c.track.solidsNear(pos[0], pos[1], 4.2, this.near); c.track.wallsNear(pos[0], pos[1], 4.2, this.walls); }                      // the list holds for a metre
     const low = R[8] > 0 ? -R[8] * (p.cgZ - .19) : R[8] * .95, floor = p.cgZ - .19, hx = p.halfW - ROUND, y0 = p.tail + ROUND - p.cgY, y1 = p.nose - ROUND - p.cgY;
     for (let k = 0; k < this.near.length; k++) {
       const o = this.near[k]; if (this.broken[o.index]) continue; const dx = o.x - pos[0], dy = o.y - pos[1]; if (dx * dx + dy * dy > (2.4 + o.r) ** 2) continue;
@@ -83,6 +83,26 @@ export class Collider {
         const v = c.vel, sp = hypot(v[0], v[1]), hit = this.push(rx, ry, rz, nx, ny, nz, 0, .2, (o.mass * 1.6 * sp + 6) * .5, .77); this.tell(o.index, o.r, up + .19, rx, ry, rz, nx, ny, nz); if (hit > .8 || deep > .12) { this.broken[o.index] = 1; this.brokenList.push(o.index); c.emitHit(Math.min(.5, .05 + o.mass * sp * .0016), rx / .8, o.index); }
       } else {
         const v = c.vel, sp = hypot(v[0], v[1]), a = Math.min(1, deep / .4) * (BUSH.thin + BUSH.thick * o.r) * (BUSH.bend + BUSH.sweep * sp * sp) * DT, k2 = Math.min(a, .2 * sp) / Math.max(sp, 1); v[0] -= v[0] * k2; v[1] -= v[1] * k2; c.rot[2] += (rx > 0 ? -1 : 1) * k2 * sp * BUSH.turn; this.brush = Math.max(this.brush, Math.min(1, deep / .4) * Math.min(1, sp / 14)); if (this.brush * 2 > c.scrape) { c.scrape = this.brush * 2; c.scrapeSolid = o.index; } c.hitSide = clamp(rx / .8, -1, 1);
+      }
+    }
+  }
+
+  /** Walls (only in the city): every corner of the body against their surface, and where they end their edge against the sides of the body. The car keeps its speed along the wall, less what the rubbing takes. */
+  private along() {
+    const c = this.car, R = c.R, pos = c.pos, p = c.p, v = c.vel, low = R[8] > 0 ? -R[8] * (p.cgZ - .19) : R[8] * .95, hx = p.halfW - ROUND, y0 = p.tail + ROUND - p.cgY, y1 = p.nose - ROUND - p.cgY;
+    for (let k = 0; k < this.walls.length; k++) {
+      const w = this.walls[k], side = (pos[0] - w.ax) * w.ty - (pos[1] - w.ay) * w.tx, sg = side < 0 ? -1 : 1, wx = w.ty * sg, wy = -w.tx * sg; if (side * sg > 3.2) continue; let met = false;
+      const touch = (qx: number, qy: number, ex: number, ey: number, ux: number, uy: number, deep: number) => {
+        const up = w.top - (pos[2] + R[2] * qx + R[5] * qy + low); if (up < .02) return; const nx = R[0] * ux + R[1] * uy, ny = R[3] * ux + R[4] * uy, nz = R[6] * ux + R[7] * uy, rx = qx + ex * ROUND, ry = qy + ey * ROUND, rz = clamp(up - (p.cgZ - .19) - .05, .24 - p.cgZ, .02), head = Math.abs(v[0] * ux + v[1] * uy); this.at = w.index;
+        const vn = this.push(rx, ry, rz, nx, ny, nz, .12, .26, 1e9, .8); this.tell(w.index, 3, up + .19, rx, ry, rz, nx, ny, nz); if (vn > 4 && head > 4) { for (let i = 0; i < 4; i++) c.spinV[i] *= .5; c.drive.stun(.5 * Math.min(1, vn / 14)); } const m = Math.min(deep * .22, .02); pos[0] += ux * m; pos[1] += uy * m; met = true;
+      };
+      for (let i = 0; i < 4; i++) {
+        const qx = i & 1 ? hx : -hx, qy = i & 2 ? y1 : y0, x = pos[0] + R[0] * qx + R[3] * qy - w.ax, y = pos[1] + R[1] * qx + R[4] * qy - w.ay, t = x * w.tx + y * w.ty; if (t < 0 || t > w.len) continue; const deep = ROUND - (x * wx + y * wy); if (deep <= 0) continue;
+        let ex = -(R[0] * wx + R[1] * wy), ey = -(R[3] * wx + R[4] * wy); const l = 1 / Math.max(hypot(ex, ey), 1e-6); ex *= l; ey *= l; touch(qx, qy, ex, ey, wx, wy, deep);
+      }
+      if (met) continue;
+      for (let e = 0; e < 2; e++) {
+        const dx = (e ? w.bx : w.ax) - pos[0], dy = (e ? w.by : w.ay) - pos[1], lx = dx * R[0] + dy * R[1], ly = dx * R[3] + dy * R[4], qx = clamp(lx, -hx, hx), qy = clamp(ly, y0, y1); let ex = lx - qx, ey = ly - qy; const d = hypot(ex, ey); if (d > ROUND || d < 1e-6) continue; ex /= d; ey /= d; let ux = -(R[0] * ex + R[3] * ey), uy = -(R[1] * ex + R[4] * ey); const l = 1 / Math.max(hypot(ux, uy), 1e-6); ux *= l; uy *= l; touch(qx, qy, ex, ey, ux, uy, ROUND - d);
       }
     }
   }

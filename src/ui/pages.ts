@@ -30,7 +30,7 @@ function still(): HTMLElement { const e = h('div', 'still'), img = new Image(); 
 // ------------------------------------------------------------------ loading
 export interface LoadPage { el: HTMLElement; set(progress: number, step: string, detail?: string): void; setMap(m: StageMap): void; tick(): void }
 
-const MAP_W = 1440, MAP_H = 560, EDGE = 30, PTS = 320;
+const MAP_W = 1440, MAP_H = 560, EDGE = 30, PTS = 900;
 
 export function loadPage(): LoadPage {
   const step = new Txt(), detail = new Txt(), pct = new Txt(), name = h('b', 'step'), more = h('span', 'detail'), num = h('b', 'pct'), box = h('div', 'bigmap'); name.append(step.node); more.append(detail.node); num.append(pct.node, h('small', '', '%'));
@@ -39,10 +39,10 @@ export function loadPage(): LoadPage {
   // the drawing: a straight road until the stage is known, then it bends into the real one
   const svg = markup(`<svg viewBox="0 0 ${MAP_W} ${MAP_H}" style="width:${rem(MAP_W)};height:${rem(MAP_H)}"><path class="case"/><path class="out"/><path class="road"/><path class="done"/><g class="marks"></g><g class="head"><circle class="ring" r="10"/><circle r="10"/></g></svg>`); box.append(svg);
   const [edge, out, road, done] = ['case', 'out', 'road', 'done'].map(c => svg.querySelector<SVGPathElement>('.' + c)!), marks = svg.querySelector<SVGGElement>('.marks')!, head = svg.querySelector<SVGGElement>('.head')!, pos: Place = { x: 0, y: 0, a: 0 };
-  const X = new Float32Array(PTS), Y = new Float32Array(PTS), L = new Float32Array(PTS); let map: StageMap | null = null, scale = 1, oy = 0, curve = 0, target = 0, shown = 0, last = performance.now(), dirty = true, end = PTS - 1;                                          // end = the point that is the finish
+  const X = new Float32Array(PTS), Y = new Float32Array(PTS), L = new Float32Array(PTS); let map: StageMap | null = null, scale = 1, ox = 0, oy = 0, curve = 0, target = 0, shown = 0, last = performance.now(), dirty = true, end = PTS - 1;                                          // end = the point that is the finish
   const shape = () => {
     const e = curve < .5 ? 4 * curve ** 3 : 1 - (2 - 2 * curve) ** 3 / 2, d: string[] = [], path = (a: number, b: number) => 'M' + d.slice(a, b + 1).join('L');
-    for (let i = 0; i < PTS; i++) { const f = i / (PTS - 1); let x = EDGE + f * (MAP_W - 2 * EDGE), y = MAP_H / 2; if (map) { map.at(f * map.length, pos); x += (EDGE + pos.x * scale - x) * e; y += (oy + pos.y * scale - y) * e; } X[i] = x; Y[i] = y; L[i] = i ? L[i - 1] + Math.hypot(x - X[i - 1], y - Y[i - 1]) : 0; d.push(x.toFixed(1) + ' ' + y.toFixed(1)); }
+    for (let i = 0; i < PTS; i++) { const f = i / (PTS - 1); let x = EDGE + f * (MAP_W - 2 * EDGE), y = MAP_H / 2; if (map) { map.at(f * map.length, pos); x += (EDGE + ox + pos.x * scale - x) * e; y += (oy + pos.y * scale - y) * e; } X[i] = x; Y[i] = y; L[i] = i ? L[i - 1] + Math.hypot(x - X[i - 1], y - Y[i - 1]) : 0; d.push(x.toFixed(1) + ' ' + y.toFixed(1)); }
     edge.setAttribute('d', path(0, PTS - 1)); road.setAttribute('d', path(0, end)); done.setAttribute('d', path(0, end)); out.setAttribute('d', path(end, PTS - 1)); done.style.strokeDasharray = `${L[end]} ${L[end] + 9}`;
   };
   shape();
@@ -50,11 +50,11 @@ export function loadPage(): LoadPage {
     el,
     set(f, s, more) { target = Math.max(target, Math.min(1, f)); if (s) step.set(s); if (more !== undefined) detail.set(more); },
     setMap(m) {
-      map = m; end = Math.round(m.finish / m.length * (PTS - 1)); scale = (MAP_W - 2 * EDGE) / m.w; oy = (MAP_H - m.h * scale) / 2; const n = (v: number) => v.toFixed(1); let t = '';
+      map = m; end = Math.round(m.finish / m.length * (PTS - 1)); scale = Math.min((MAP_W - 2 * EDGE) / m.w, (MAP_H + 150) / m.h); ox = (MAP_W - 2 * EDGE - m.w * scale) / 2; oy = (MAP_H - m.h * scale) / 2; const n = (v: number) => v.toFixed(1); let t = '';
       /** page coordinates beside the road: `off` to the right of the driving direction, `on` ahead */
-      const at = (s: number, off: number, on = 0) => { m.at(s, pos); return [EDGE + pos.x * scale - Math.sin(pos.a) * off + Math.cos(pos.a) * on, oy + pos.y * scale + Math.cos(pos.a) * off + Math.sin(pos.a) * on]; };
+      const at = (s: number, off: number, on = 0) => { m.at(s, pos); return [EDGE + ox + pos.x * scale - Math.sin(pos.a) * off + Math.cos(pos.a) * on, oy + pos.y * scale + Math.cos(pos.a) * off + Math.sin(pos.a) * on]; };
       const label = (s: number, off: number, text: string) => { const [x, y] = at(s, off), side = Math.sin(pos.a) * -Math.sign(off); t += `<text x="${n(x)}" y="${n(y)}" class="${side > .45 ? 'start' : side < -.45 ? 'end' : ''}">${text}</text>`; };
-      for (const c of m.corners) if (c.s0 < m.finish - 40) label(c.apex, -c.side * 30, c.grade === 1 ? 'hairpin' : String(c.grade)); if (m.jump) label(m.jump, 30, 'jump');
+      if (!m.all) for (const c of m.corners) if (c.s0 < m.finish - 40) label(c.apex, -c.side * 30, c.grade === 1 ? 'hairpin' : String(c.grade)); if (m.jump && !m.all) label(m.jump, 30, 'jump');
       for (const s of [...m.splits, m.finish]) { const a = at(s, -14), b = at(s, 14); t += `<path class="split" d="M${n(a[0])} ${n(a[1])}L${n(b[0])} ${n(b[1])}"/>`; }
       const b = (s: number, off: number, on: number, d: string) => { const [x, y] = at(s, off, on); t += `<g class="post" transform="translate(${n(x)} ${n(y)})">${d}</g>`; }; b(0, 0, -46, START_BOARD); b(m.finish, 44, 0, FINISH_BOARD);
       marks.innerHTML = t; svg.classList.add('known'); dirty = true;
@@ -70,7 +70,7 @@ export function loadPage(): LoadPage {
 // ------------------------------------------------------------------ controls
 const CONTROLS: [group: string, rows: [string, string, string][]][] = [
   ['Driving', [['Throttle', '↑ / W', 'RT'], ['Brake, reverse', '↓ / S', 'LT'], ['Steer', '← → / A D', 'Left_stick'], ['Handbrake', 'Space', 'A'], ['Gear up, gear down', 'E Q / Shift Z', 'RB LB'], ['Back to the road', 'R', 'Y'], ['Engine on, off', 'T', 'Left_stick'], ['Lamps on, off', 'U', 'Up'], ['Flash the lamps', 'Y', 'Down']]],
-  ['View', [['Camera', 'C', 'X'], ['Look back', 'V', 'B'], ['Look around, zoom', 'Mouse drag, Wheel', 'Right_stick'], ['Instruments on, off', 'H', ''], ['Full screen', 'F', '']]],
+  ['View', [['Camera', 'C', 'X'], ['Look back', 'V', 'B'], ['Look around, zoom', 'Mouse drag, Wheel', 'Right_stick'], ['Map', 'M', ''], ['Instruments on, off', 'H', ''], ['Full screen', 'F', '']]],
   ['Stage', [['Pause', 'Esc / P', 'Menu'], ['Restart, repair', 'Enter', 'View']]]];
 export function controlsPage(): HTMLElement {
   const body = h('div', 'body', h('header', '', h('h2', '', 'Controls'), h('span', 'th', 'Keyboard'), h('span', 'th', 'Gamepad')));

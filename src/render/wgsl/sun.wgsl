@@ -10,10 +10,11 @@
 @group(0) @binding(8) var sunVolume: texture_3d<f32>;
 @group(0) @binding(9) var sunGround: texture_2d<f32>;
 @group(0) @binding(15) var sunHeight: texture_2d<f32>;
+@group(0) @binding(17) var woodMap: texture_depth_2d_array;                // only on a map: everything that stands around the camera seen from the sun, a near and a wide picture (src/render/map_sun.ts), reversed depth
 
 /** A part of the stage: corner (u, a) and 1 / size in metres; corner and size inside of the volume and of the heights. */
 struct SunBox { box: vec4f, vol: vec4f, hgt: vec4f }
-/** 272 bytes */
+/** 368 bytes */
 struct SunU {
   right: vec4f,          // xy = horizontal unit vector to the right of the sun; z = 1: this sun is baked, 0: it is not; w = layers per log(1 + height)
   ahead: vec4f,          // xy = horizontal unit vector towards the sun; z = 1 / number of layers; w = metres that solid things look ahead (their own shadow is in the volume too)
@@ -24,6 +25,11 @@ struct SunU {
   edge: vec4f,           // 1 / width of the soft border of the fine box, in parts of the box; half a texel of the wide box
   car: mat4x4f,          // world to the map of the car
   carSize: vec4f,        // width of the map in metres, depth of the map in metres, 1 = there is a map, half angle of the sun
+  woodR: vec4f,          // on a map: axis of the pictures of the wood, to the right of the sun; w = 1: they are there
+  woodU: vec4f,          // the other axis, up across the light; w = tangent of the angle by which a shadow widens
+  woodD: vec4f,          // towards the sun; w = depth of the near picture in metres
+  wood: array<vec4f, 2>, // middle of the near and of the wide picture in the world; w = half of its width in metres
+  woodH: vec4f,          // half of their height in metres; depth of the wide one; free
   cut: vec4f,            // x = strips into which the fine box is cut along u, because no texture is that wide (1 = whole); yzw = way down from one strip to the next in the volume, the heights and the map of the ground
 }
 @group(0) @binding(7) var<uniform> S: SunU;
@@ -39,8 +45,29 @@ fn sun_land(q: vec2f, hgt: vec4f) -> f32 { return textureSampleLevel(sunHeight, 
 fn sun_fine(ua: vec2f) -> vec2f { return (ua - S.fine.box.xy) * S.fine.box.zw; }
 fn sun_inside(q: vec2f) -> f32 { let e = min(q, 1 - q) * S.edge.xy; return sat(min(e.x, e.y) - .15); }
 fn sun_wide(ua: vec2f) -> vec2f { return clamp((ua - S.wide.box.xy) * S.wide.box.zw, S.edge.zw, 1 - S.edge.zw); }
+// ---------------------------------------------------------------- shadows on a map: two pictures from the sun that go along with the camera
+/** Which picture shows the place: 0 = near, 1 = wide, 2 = none. */
+fn wood_layer(p: vec3f, soft: f32) -> u32 { for (var k = 0u; k < 2u; k++) { let q = p - S.wood[k].xyz; if (abs(dot(q, S.woodR.xyz)) < S.wood[k].w * soft && abs(dot(q, S.woodU.xyz)) < S.woodH[k] * soft) { return k; } } return 2u; }
+struct WoodPlace { uv: vec2f, z: f32, step: vec2f, deep: f32 }                                    // step = uv per metre, deep = metres of depth
+fn wood_place(p: vec3f, k: u32) -> WoodPlace {
+  let q = p - S.wood[k].xyz; let half = vec2f(S.wood[k].w, S.woodH[k]); let deep = select(S.woodD.w, S.woodH.z, k == 1u); let step = .5 / half; let near = select(.45, 1.3, k == 1u);
+  return WoodPlace(vec2f(.5) + vec2f(dot(q, S.woodR.xyz), -dot(q, S.woodU.xyz)) * step, .5 + (dot(q, S.woodD.xyz) + near) / deep, step, deep);
+}
+/** Beyond both pictures: as much light as the wood lets through on average. */
+fn wood_far(p: vec3f) -> f32 { let o = openness(p.xy); return .10 + .85 * o * o; }
+fn wood_tap(p: vec3f) -> f32 { let k = wood_layer(p, .97); if (k > 1u) { return wood_far(p); } let q = wood_place(p, k); return textureSampleCompareLevel(woodMap, shadowCompare, q.uv, k, q.z); }
+/** For vertices: four reads around the place. */
+fn wood_soft(p: vec3f) -> f32 { let k = wood_layer(p, .96); if (k > 1u) { return wood_far(p); } let q = wood_place(p, k); let r = q.step * select(.16, .42, k == 1u); var s = 0.0; for (var i = 0u; i < 4u; i++) { let e = vec2f(f32(i & 1u) * 2 - 1, f32(i >> 1u) * 2 - 1); s += textureSampleCompareLevel(woodMap, shadowCompare, q.uv + (e + e.yx * vec2f(.4, -.4)) * r, k, q.z); } return s * .25; }
+/** For pixels: the shadow gets softer with the distance to what throws it. */
+fn wood_lit(p: vec3f, pix: vec2f) -> f32 {
+  let nz = noise4(pix, F.frame); let k = wood_layer(p, .88 + .09 * nz.w); if (k > 1u) { return wood_far(p); } let q = wood_place(p, k); let size = vec2f(textureDimensions(woodMap)); let a = nz.x * 2 * PI; let cs = vec2f(cos(a), sin(a)); var block = 0.0; var n = 0.0; let wide = S.woodU.w * 42;
+  for (var i = 0.0; i < 5; i += 1) { let d = textureLoad(woodMap, vec2i(clamp(q.uv + sun_disc(i + nz.y, 5, cs) * wide * q.step, vec2f(0), vec2f(.9999)) * size), k, 0); if (d > q.z) { block += d; n += 1; } }
+  if (n < .5) { return 1; } let r = clamp((block / n - q.z) * q.deep * S.woodU.w, select(.06, .20, k == 1u), 1.5); var s = 0.0; for (var i = 0.0; i < 8; i += 1) { s += textureSampleCompareLevel(woodMap, shadowCompare, q.uv + sun_disc(i + nz.z, 8, cs) * r * q.step, k, q.z); } return s / 8;
+}
+
 /** Share of the disc that the trees leave free at a place in the world. */
 fn sun_baked(p: vec3f) -> f32 {
+  if (S.woodR.w > 0) { return wood_tap(p); }
   if (S.right.z <= 0) { return 1; }
   let ua = sun_ua(world_fold(p)); let q = sun_fine(ua); let t = sun_inside(q); var v = 0.0;
   if (t > 0) { v = sun_volume(sun_strip(q, S.fine.vol, S.cut.y), p.z - textureSampleLevel(sunHeight, linearClamp, sun_strip(q, S.fine.hgt, S.cut.z), 0).r) * t; }
@@ -48,7 +75,7 @@ fn sun_baked(p: vec3f) -> f32 {
   return v;
 }
 /** The same without detail: mean over about 16 m. */
-fn sun_baked_mean(p: vec3f) -> f32 { if (S.right.z <= 0) { return 1; } let w = sun_wide(sun_ua(world_fold(p))); return sun_read(clamp(w, vec2f(.008), vec2f(.992)), S.mean, p.z - sun_land(w, S.wide.hgt)); }
+fn sun_baked_mean(p: vec3f) -> f32 { if (S.woodR.w > 0) { let e = S.woodR.xyz * 7.5; let a = vec3f(-e.y, e.x, 0); return (wood_tap(p + e) + wood_tap(p - e) + wood_tap(p + a) + wood_tap(p - a) + wood_far(p)) * .2; } if (S.right.z <= 0) { return 1; } let w = sun_wide(sun_ua(world_fold(p))); return sun_read(clamp(w, vec2f(.008), vec2f(.992)), S.mean, p.z - sun_land(w, S.wide.hgt)); }
 
 // ---------------------------------------------------------------- shadow of the car on the world
 fn sun_car_place(p: vec3f) -> vec3f { let q = (S.car * vec4f(p, 1)).xyz; return vec3f(q.x * .5 + .5, .5 - q.y * .5, q.z); }
@@ -72,17 +99,17 @@ fn sun_car_vertex(p: vec3f) -> f32 { let q = sun_car_place(p); if (sun_car_misse
 /** Solid things: trunks, stones, props, the car. n = smooth normal, or 0 for the car itself, which has its own shadows. */
 fn sun_visible(rel: vec3f, n: vec3f, pix: vec2f) -> f32 {
   if (F.sun <= 0) { return 0; }
-  let p = rel + V.cam; let v = sun_baked(p + F.sunDir * S.ahead.w + n * .12); if (v <= 0 || dot(n, n) < .5) { return v; } return v * sun_car(p + n * .02, pix);
+  let p = rel + V.cam; if (S.woodR.w > 0) { let w = wood_lit(p + n * .07, pix); if (w <= 0 || dot(n, n) < .5) { return w; } return w * sun_car(p + n * .02, pix); } let v = sun_baked(p + F.sunDir * S.ahead.w + n * .12); if (v <= 0 || dot(n, n) < .5) { return v; } return v * sun_car(p + n * .02, pix);
 }
 /** Leaves, needles, grass: per vertex, already soft. */
 fn sun_visible_vertex(rel: vec3f) -> f32 {
   if (F.sun <= 0) { return 0; }
-  let p = rel + V.cam; return sun_baked(p) * sun_car_vertex(p);
+  let p = rel + V.cam; if (S.woodR.w > 0) { return wood_soft(p) * sun_car_vertex(p); } return sun_baked(p) * sun_car_vertex(p);
 }
 /** Road, land and the water on them. */
 fn sun_visible_ground(rel: vec3f, n: vec3f, pix: vec2f) -> f32 {
   if (F.sun <= 0) { return 0; }
-  let p = rel + V.cam; var v = 1.0;
+  let p = rel + V.cam; var v = 1.0; if (S.woodR.w > 0) { v = wood_lit(p + n * .05, pix); } else
   if (S.right.z > 0) {
     let ua = sun_ua(world_fold(p)); let q = sun_fine(ua); let t = sun_inside(q); v = 0; if (t < 1) { v = sun_read(sun_wide(ua), S.wide.vol, 0) * (1 - t); }
     if (t > 0) {

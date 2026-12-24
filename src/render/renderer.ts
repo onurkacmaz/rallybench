@@ -6,7 +6,9 @@ import { Textures } from '../core/textures';
 import { cross, dot, halton, mat4, norm, type Mat4, type Vec3 } from '../core/math';
 import { burning, type Burning } from '../damage/parts';
 import { PLANES } from '../world/ends';
-import { DEPTH, FRAME_BYTES, HDR, VIEW_BYTES, depthState, entry, layoutOf, MOVE } from './layouts';
+import { CELL, type MapTrack } from '../world/map';
+import type { Stream } from './stream';
+import { DEPTH, FRAME_BYTES, HDR, SUN_BYTES, VIEW_BYTES, depthState, entry, layoutOf, MOVE } from './layouts';
 import { ViewData } from './view';
 import { Scatter, type ViewOptions } from './scatter';
 import { loadAmbient, type Ambient } from './ambient';
@@ -28,7 +30,7 @@ const SLOTS = 48;
 
 export class Renderer {
   readonly textures: Textures; readonly timer: Timer; readonly frameLayout: GPUBindGroupLayout; readonly scatter: Scatter; private frameBuf: GPUBuffer; private viewBuf: GPUBuffer; private sunBuf: GPUBuffer; private frameData = new Float32Array(FRAME_BYTES / 4); private lit: Burning = [1, 1, 1, 1, 1, 1]; private frameU32 = new Uint32Array(this.frameData.buffer);
-  readonly views: ViewData[] = Array.from({ length: SLOTS }, () => new ViewData()); frame = 0; private slots = 0; ambient!: Ambient; group!: GPUBindGroup; private noise: GPUTexture; private samplers: GPUSampler[]; private sunMap: GPUTexture; private sunBaked: SunBaked; readonly white: GPUTexture;
+  readonly views: ViewData[] = Array.from({ length: SLOTS }, () => new ViewData()); frame = 0; private slots = 0; ambient!: Ambient; group!: GPUBindGroup; private noise: GPUTexture; private samplers: GPUSampler[]; private sunMap: GPUTexture; private woodMap: GPUTexture; private noWood: GPUTexture; /** the same as group without the shadows of the wood: a picture cannot be read while it is drawn */ private bare!: GPUBindGroup; private sunBaked: SunBaked; readonly white: GPUTexture;
   private pass1: GPUBindGroupLayout; private taaLayout: GPUBindGroupLayout; private mbLayout: GPUBindGroupLayout; private pipes: Record<string, GPURenderPipeline> = {}; private taaBuf: GPUBuffer; private mbBuf: [GPUBuffer, GPUBuffer];
   t!: Record<'color' | 'depth' | 'fogged' | 'motion' | 'blurA' | 'world', GPUTexture> & { hist: [GPUTexture, GPUTexture] }; opt: RenderOptions = { width: 0, height: 0, scale: 1 }; rw = 0; rh = 0; reset = true; readonly main: WorldView; readonly car: CarLayer; input: FrameInput | null = null; film: FilmPost | null = null; /** the last picture before lens and film, for tests */ hdr!: GPUTexture; private blitPipe!: GPURenderPipeline; halfPipe!: GPURenderPipeline; private carPrev = mat4.create(); private groups = new Map<string, GPUBindGroup>(); private shaftBound: GPUTexture | null = null;
   /** everything that stands in the world, drawn in this order */
@@ -39,15 +41,17 @@ export class Renderer {
   readonly air: ((enc: GPUCommandEncoder, i: FrameInput) => void)[] = []; shaft: GPUTexture | null = null;
   /** passes that draw into the finished, blurred picture of the world: water, smoke and dirt in the air, with motion blur and smooth edges of their own (colour only, alpha stays). front = depth of the bonnet when the camera sits in the car */
   readonly over: ((enc: GPUCommandEncoder, i: FrameInput, picture: GPUTexture, front: GPUTexture | null) => void)[] = [];
+  /** a map: its pieces come from here; strips = which stretch of the old road lies in every cell */
+  stream: Stream | null = null; private strips: GPUTexture;
   /** group 1 of the ground shaders */
   readonly aroundLayout: GPUBindGroupLayout; readonly aroundNone: GPUBindGroup;
 
   constructor(readonly gpu: Gpu) {
     const d = gpu.device, { tex, smp, uni } = entry; this.textures = new Textures(gpu); this.timer = new Timer(gpu);
-    this.frameLayout = layoutOf(gpu, 'frame', [uni(0), uni(1, true, 7, VIEW_BYTES), smp(2), smp(3), smp(4, 'comparison'), tex(5), tex(6, 'depth', '2d-array'), uni(7), tex(8, 'float', '3d'), tex(9), uni(10), tex(11, 'float', '3d'), tex(12), tex(13), tex(14), tex(15)]);
-    this.frameBuf = d.createBuffer({ size: FRAME_BYTES, usage: 72, label: 'frame' }); this.viewBuf = d.createBuffer({ size: VIEW_BYTES * SLOTS, usage: 72, label: 'views' }); this.sunBuf = d.createBuffer({ size: 272, usage: 72, label: 'sun' });
+    this.frameLayout = layoutOf(gpu, 'frame', [uni(0), uni(1, true, 7, VIEW_BYTES), smp(2), smp(3), smp(4, 'comparison'), tex(5), tex(6, 'depth', '2d-array'), uni(7), tex(8, 'float', '3d'), tex(9), uni(10), tex(11, 'float', '3d'), tex(12), tex(13), tex(14), tex(15), tex(16, 'unfilterable-float'), tex(17, 'depth', '2d-array')]);
+    this.frameBuf = d.createBuffer({ size: FRAME_BYTES, usage: 72, label: 'frame' }); this.viewBuf = d.createBuffer({ size: VIEW_BYTES * SLOTS, usage: 72, label: 'views' }); this.sunBuf = d.createBuffer({ size: SUN_BYTES, usage: 72, label: 'sun' });
     this.samplers = [d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' }), d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat', maxAnisotropy: 8 }), d.createSampler({ compare: 'greater-equal', magFilter: 'linear', minFilter: 'linear' })];
-    this.noise = blueNoise(gpu); this.sunMap = target(d, { w: 16, h: 16, layers: 2, format: DEPTH, label: 'sun map' });
+    this.strips = d.createTexture({ size: [1, 1], format: 'rgba32float', usage: 6, label: 'no map' }); this.noise = blueNoise(gpu); this.sunMap = target(d, { w: 16, h: 16, layers: 2, format: DEPTH, label: 'sun map' }); this.woodMap = this.noWood = target(d, { w: 4, h: 4, layers: 2, format: DEPTH, label: 'no wood' });
     const one = (dimension: GPUTextureDimension) => { const t = d.createTexture({ size: [1, 1, 1], dimension, format: 'rgba8unorm', usage: 6, label: 'white' }); gpu.queue.writeTexture({ texture: t }, new Uint8Array([255, 255, 255, 255]), { bytesPerRow: 256 }, [1, 1]); return t; }; this.white = one('2d'); this.sunBaked = { volume: one('3d'), ground: this.white, height: this.white };
     this.aroundLayout = layoutOf(gpu, 'around', [tex(0, 'float', '2d', 2), tex(1, 'float', 'cube', 2)]); this.aroundNone = this.aroundGroup(target(d, { w: 1, h: 1, format: HDR }), target(d, { w: 1, h: 1, layers: 6, format: HDR }));
     this.scatter = new Scatter(gpu, this.frameLayout, SHARED); this.main = this.addView({ name: 'main', target: 'main', far: 900, scatter: { lodMin: 0, lodMax: 3, maxDist: 320, minSize: .0011 } }); this.parts.push(this.plants());
@@ -61,10 +65,13 @@ export class Renderer {
     this.car = new CarLayer(this); this.parts.unshift(this.car.part());
   }
 
-  async load(loader: Loader) { this.film = await FilmPost.create(this.gpu.device, loader.base, this.gpu.canvasFormat).catch(e => { console.warn('no film look:', String(e)); return null; }); this.ambient = await loadAmbient(this.gpu, loader, this.textures); this.bindFrame(); await Promise.all([this.scatter.load(loader, this.textures).catch(e => console.warn('no plants yet:', String(e))), this.car.load(loader)]); }
+  /** Draws a map from now on. Before load(). */
+  useMap(s: Stream) { const T = s.track, W = 1024, rows = Math.ceil(T.cells / W) * 2; this.stream = this.scatter.stream = s; this.strips.destroy(); this.strips = this.gpu.device.createTexture({ size: [W, rows], format: 'rgba32float', usage: 6, label: 'strips' }); this.gpu.queue.writeTexture({ texture: this.strips }, stripTable(T, W, rows) as BufferSource, { bytesPerRow: W * 16 }, [W, rows]); }
+
+  async load(loader: Loader) { this.film = await FilmPost.create(this.gpu.device, loader.base, this.gpu.canvasFormat).catch(e => { console.warn('no film look:', String(e)); return null; }); this.ambient = await loadAmbient(this.gpu, loader, this.textures, this.stream?.open); this.bindFrame(); await Promise.all([this.scatter.load(loader, this.textures).catch(e => console.warn('no plants yet:', String(e))), this.car.load(loader)]); }
   bindFrame() {
     const a = this.ambient, v = (t: GPUTexture, dimension?: GPUTextureViewDimension) => t.createView(dimension ? { dimension } : {});
-    this.group = this.gpu.device.createBindGroup({ layout: this.frameLayout, label: 'frame', entries: [{ binding: 0, resource: { buffer: this.frameBuf } }, { binding: 1, resource: { buffer: this.viewBuf, size: VIEW_BYTES } }, { binding: 2, resource: this.samplers[0] }, { binding: 3, resource: this.samplers[1] }, { binding: 4, resource: this.samplers[2] }, { binding: 5, resource: v(this.noise) }, { binding: 6, resource: v(this.sunMap, '2d-array') }, { binding: 7, resource: { buffer: this.sunBuf } }, { binding: 8, resource: v(this.sunBaked.volume, '3d') }, { binding: 9, resource: v(this.sunBaked.ground) }, { binding: 15, resource: v(this.sunBaked.height) }, { binding: 10, resource: { buffer: a.params } }, { binding: 11, resource: v(a.volume) }, { binding: 12, resource: v(a.open) }, { binding: 13, resource: v(a.sky) }, { binding: 14, resource: v(a.ground) }] });
+    const make = (wood: GPUTexture) => this.gpu.device.createBindGroup({ layout: this.frameLayout, label: 'frame', entries: [{ binding: 0, resource: { buffer: this.frameBuf } }, { binding: 1, resource: { buffer: this.viewBuf, size: VIEW_BYTES } }, { binding: 2, resource: this.samplers[0] }, { binding: 3, resource: this.samplers[1] }, { binding: 4, resource: this.samplers[2] }, { binding: 5, resource: v(this.noise) }, { binding: 6, resource: v(this.sunMap, '2d-array') }, { binding: 7, resource: { buffer: this.sunBuf } }, { binding: 8, resource: v(this.sunBaked.volume, '3d') }, { binding: 9, resource: v(this.sunBaked.ground) }, { binding: 15, resource: v(this.sunBaked.height) }, { binding: 10, resource: { buffer: a.params } }, { binding: 11, resource: v(a.volume) }, { binding: 12, resource: v(a.open) }, { binding: 13, resource: v(a.sky) }, { binding: 14, resource: v(a.ground) }, { binding: 16, resource: v(this.strips) }, { binding: 17, resource: v(wood, '2d-array') }] }); this.group = make(this.woodMap); this.bare = this.woodMap === this.noWood ? this.group : make(this.noWood);
   }
 
   resize(o: RenderOptions) {
@@ -79,7 +86,7 @@ export class Renderer {
     this.input = i; if (i.cut) this.reset = true;
     const f = this.frameData, q = this.gpu.queue, n = this.frame++, j = n % 16 + 1, jx = halton(j, 2) - .5, jy = halton(j, 3) - .5, c = i.car, lit = burning(i.damage, this.lit), head = i.lamps?.head ?? 0, aux = i.lamps?.aux ?? 0, tail = i.lamps?.tail ?? 0, stop = (i.state?.brake ?? 0) > .04 ? 1 : 0;
     f.set([...i.sunDir, i.sun, ...i.sunColor, i.sky, c[12], c[13], c[14], i.time, c[0], c[1], c[2], i.rain, c[4], c[5], c[6], i.wet ?? 1, c[8], c[9], c[10], i.fog, ...i.road, ...i.wind, 0, i.sd[0], i.sd[1], i.speed, i.dt, head * (lit[0] + lit[3]) / 2, aux * (lit[1] + lit[2]) / 2, stop * (lit[4] + lit[5]) / 2, tail * (lit[4] + lit[5]) / 2,
-      head * lit[0], aux * lit[1], aux * lit[2], head * lit[3], tail * lit[4], tail * lit[5], stop * lit[4], stop * lit[5], i.cover ?? 0, i.flakes ?? 0, i.mist ?? .9, i.late ?? (i.sunDir[0] < -.8 ? 1 : 0), PLANES[2].x, PLANES[2].y, PLANES[2].tx, PLANES[2].ty]); this.frameU32[31] = n; q.writeBuffer(this.frameBuf, 0, f);
+      head * lit[0], aux * lit[1], aux * lit[2], head * lit[3], tail * lit[4], tail * lit[5], stop * lit[4], stop * lit[5], i.cover ?? 0, i.flakes ?? 0, i.mist ?? .9, i.late ?? (i.sunDir[0] < -.8 ? 1 : 0), i.town?.[0] ?? PLANES[2].x, i.town?.[1] ?? PLANES[2].y, PLANES[2].tx, PLANES[2].ty]); this.frameU32[31] = n; q.writeBuffer(this.frameBuf, 0, f);
     const v = this.main.data; for (const p of this.parts) p.prepare?.(i); v.set(i.camera, { tanX: i.tanX, tanY: i.tanY, near: i.near ?? .08 }, this.rw, this.rh, jx, jy, 0, i.lodScale); if (v.jumped) this.reset = true; this.writeView(this.main.slot);
     if (this.ambient.haze !== (i.haze ?? .8)) { this.ambient.haze = i.haze ?? .8; q.writeBuffer(this.ambient.params, 7 * 16 + 12, new Float32Array([this.ambient.haze])); }
   }
@@ -100,23 +107,25 @@ export class Renderer {
   /** What the wet ground reflects: mirrored picture and cube. */
   aroundGroup(mirror: GPUTexture, cube: GPUTexture): GPUBindGroup { return this.gpu.device.createBindGroup({ layout: this.aroundLayout, label: 'around', entries: [{ binding: 0, resource: mirror.createView() }, { binding: 1, resource: cube.createView({ dimension: 'cube' }) }] }); }
   /** Light of the sun: depth map of the car (2d-array), uniform, baked visibility (volume over the stage, fine map of the ground, height of the ground). Bindings 6 - 9 and 15 of group 0. */
-  setSun(map: GPUTexture | null, uniform: GPUBuffer, baked?: SunBaked) { if (map) this.sunMap = map; this.sunBuf = uniform; if (baked) this.sunBaked = baked; if (this.ambient) this.bindFrame(); }
+  setSun(map: GPUTexture | null, uniform: GPUBuffer, baked?: SunBaked, wood?: GPUTexture) { if (map) this.sunMap = map; this.sunBuf = uniform; if (baked) this.sunBaked = baked; if (wood) this.woodMap = wood; if (this.ambient) this.bindFrame(); }
 
   /** A new camera for the world. Set `view.data` every frame, then writeView(view.slot), then encodeView(). */
   addView(o: ViewSpec): WorldView {
     const slot = this.slots++, format = o.format === undefined ? HDR : o.format, frontFace: GPUFrontFace = o.mirrored ? 'cw' : 'ccw'; if (slot >= SLOTS) throw new Error('too many views');
     return { name: o.name, target: o.target, slot, data: this.views[slot], format, frontFace, around: this.aroundNone, far: o.far ?? 900, scatter: o.scatter === null ? null : this.scatter.addView({ name: o.name, lodMin: 2, lodMax: 3, maxDist: 160, minSize: .01, formats: format ? [format] : [], depthOnly: !format, frontFace, ...o.scatter }) };
   }
+  /** Group 0 for a view. */
+  groupOf(w: WorldView) { return w.target === 'shadow' ? this.bare : this.group; }
   /** Draw the world into a picture: choose what is visible, all parts, sky. The matrices of the view must have been written before. */
   encodeView(enc: GPUCommandEncoder, w: WorldView, color: GPUTextureView | null, depth: GPUTextureView, sky = true) {
-    const off = [w.slot * VIEW_BYTES]; for (const q of this.parts) q.cull?.(enc, w);
+    const off = [w.slot * VIEW_BYTES], group = this.groupOf(w); for (const q of this.parts) q.cull?.(enc, w);
     const p = enc.beginRenderPass({ label: w.name, colorAttachments: color ? [{ view: color, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] : [], depthStencilAttachment: { view: depth, depthLoadOp: 'clear', depthClearValue: 0, depthStoreOp: 'store' }, timestampWrites: this.timer.pass(w.name) });
-    for (const q of this.parts) { p.setBindGroup(0, this.group, off); q.draw(p, w); } if (color && sky) { p.setPipeline(this.pipes.sky); p.setBindGroup(0, this.group, off); p.draw(3); } for (const q of this.parts) if (q.late) { p.setBindGroup(0, this.group, off); q.late(p, w); } p.end();
+    for (const q of this.parts) { p.setBindGroup(0, group, off); q.draw(p, w); } if (color && sky) { p.setPipeline(this.pipes.sky); p.setBindGroup(0, this.group, off); p.draw(3); } if (color) for (const q of this.parts) if (q.late) { p.setBindGroup(0, group, off); q.late(p, w); } p.end();
   }
   private plants(): WorldPart {
     const S = this.scatter, made = new Map<WorldView, GPUBindGroup>(); return { name: 'plants',
-      cull: (enc, w) => { const v = w.scatter; if (!v || !S.instances) return; S.reset(enc, v); const c = enc.beginComputePass({ label: 'cull', timestampWrites: this.timer.pass('cull') }); S.cull(c, v, this.group, [w.slot * VIEW_BYTES], w.data.pos, w.target === 'shadow' ? null : this.cone(w.data), w.target === 'main' && v.maskTexture !== null); c.end(); },
-      draw: (pass, w) => { const v = w.scatter; if (!v || !S.instances) return; if (!v.bundle || made.get(w) !== this.group) { v.bundle = S.bundle(v, this.group, [w.slot * VIEW_BYTES]); made.set(w, this.group); } pass.executeBundles([v.bundle]); } };
+      cull: (enc, w) => { const v = w.scatter; if (!v || !S.instances) return; S.reset(enc, v); const c = enc.beginComputePass({ label: 'cull', timestampWrites: this.timer.pass('cull') }); S.cull(c, v, this.groupOf(w), [w.slot * VIEW_BYTES], w.data.pos, w.target === 'shadow' ? null : this.cone(w.data), w.target === 'main' && v.maskTexture !== null); c.end(); },
+      draw: (pass, w) => { const v = w.scatter; if (!v || !S.instances) return; const g = this.groupOf(w); if (!v.bundle || made.get(w) !== g) { v.bundle = S.bundle(v, g, [w.slot * VIEW_BYTES]); made.set(w, g); } pass.executeBundles([v.bundle]); } };
   }
 
   /** The world layer up to the finished, blurred picture in t.world. */
@@ -146,6 +155,16 @@ export class Renderer {
   }
   /** Test output without the film look. */
   show(enc: GPUCommandEncoder, src: GPUTexture, out: GPUTextureView) { this.fullscreen(enc, 'show', [out], this.pictureGroup(src.createView({ baseMipLevel: 0, mipLevelCount: 1 }))); }
+}
+
+/** Two texels for every cell of a map: s of the old road at its beginning, which way it runs (1, −1), its turn at the beginning and at the end; the second one for the stretch that is blended out there, 0 = none. Beyond the ends of a road its last cell goes on. */
+function stripTable(T: MapTrack, W: number, rows: number): Float32Array {
+  const o = new Float32Array(W * rows * 4), near = (h: number, k: number) => { while (k - h > Math.PI) k -= 2 * Math.PI; while (k - h < -Math.PI) k += 2 * Math.PI; return k; };
+  for (const r of T.roads) for (let k = r.closed ? 0 : -40; k < r.cells + 40; k++) {
+    const c = r.cell + k, own = r.closed ? r.cell + k % r.cells : r.cell + Math.min(Math.max(k, 0), r.cells - 1); if (c < 0 || c >= T.cells) continue; const at = ((c >> 10) * 2 * W + (c & 1023)) * 4, s0 = T.sOf(own), side = (cell: number, back: number, u: number) => { const s1 = back ? (cell + 1) * CELL - u : cell * CELL + u; return T.heading(s0 + Math.min(u, CELL - .01)) - T.source.heading(s1) + (back ? Math.PI : 0); };
+    const a = T.srcCell[own], ba = T.srcBack[own], t0 = side(a, ba, 0), t1 = near(t0, side(a, ba, CELL)), b = T.fromCell[own], bb = T.fromBack[own]; o.set([ba ? (a + 1) * CELL : a * CELL, ba ? -1 : 1, t0, t1], at); if (b >= 0 && c === own) { const q0 = side(b, bb, 0); o.set([bb ? (b + 1) * CELL : b * CELL, bb ? -1 : 1, q0, near(q0, side(b, bb, CELL))], at + W * 4); }
+  }
+  return o;
 }
 
 /** 128 x 128 noise whose neighbours differ as much as possible, made once at start (void and cluster in a cheap form: filtered white noise, ranks restored). */

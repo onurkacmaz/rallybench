@@ -2,7 +2,7 @@
  * The interface of the game: loading screen, menu, instruments, time card. DOM and CSS on top of the canvas, no framework.
  *
  *   const ui = new UI(document.body, loadSettings(), { start, restart, resume, menu, replay, settings, fullscreen });
- *   ui.setTrack(x, y, z, length); ui.loading(.1, 'Road'); … ui.ready();
+ *   ui.setTrack(track.line()); ui.loading(.1, 'Road'); … ui.ready();
  *   every frame: game.input.enabled = !ui.modal; ui.update(game.hud, game.playRate);
  *
  * The pages follow hud.phase. While one is open (ui.modal) the interface reads keyboard and gamepad itself and keeps the keys away from the game.
@@ -19,7 +19,7 @@ import { loadDriver, saveDriver, type Driver } from './driver';
 import { EntryForm } from './entry';
 import { clock, distance } from './format';
 import { Hud } from './hud';
-import { StageMap } from './map';
+import { StageMap, type StageLine } from './map';
 import { card, controlsPage, creditsPage, fatalPage, loadPage, madeBy, slowGpuNote, type LoadPage } from './pages';
 import { addEntry, type Entry } from './results';
 import { cut } from '../net/rules';
@@ -62,7 +62,7 @@ export class UI {
   get modal() { return !this.isReady || this.pages.length > 0 || this.dead; }
 
   /** Centre line of the stage in world metres (any number of samples), for all maps. */
-  setTrack(x: ArrayLike<number>, y: ArrayLike<number>, z: ArrayLike<number>, length: number) { this.map = new StageMap(x, y, z, length); this.load.setMap(this.map); this.hud.setMap(this.map); }
+  setTrack(o: StageLine) { this.map = new StageMap(o); this.load.setMap(this.map); this.hud.setMap(this.map); }
   /** Settings that were changed somewhere else. */
   setSettings(s: Settings) { this.s = { ...s }; this.apply(); }
   /** The browser seems to draw with the built-in graphics chip: menu and pause say how to change that. May be called at any time, name = adapter.info.description. */
@@ -93,7 +93,7 @@ export class UI {
   private enter(p: Phase, s: HudState) {
     this.phase = p; this.due = 0; this.el.dataset.phase = p; const l = this.load.el; if (l.isConnected && !l.classList.contains('gone')) { l.classList.add('gone'); setTimeout(() => l.remove(), 900); }
     for (const q of this.pages) q.el.remove(); this.pages = [];
-    if (p === 'menu') this.open(this.menuPage(s)); else if (p === 'pause') this.open(this.pausePage(s)); else if (p === 'finish' && this.known(s)) this.finish(s); else { this.show('drive'); (document.activeElement as HTMLElement | null)?.blur?.(); this.hud.touch(); if (p === 'finish') { this.due = performance.now() + STAND; this.send(s); } }
+    if (p === 'menu') this.open(this.menuPage(s)); else if (p === 'pause') this.open(this.pausePage(s)); else if (p === 'finish' && this.known(s)) this.finish(s); else { this.show('drive'); this.hud.atlas(false); (document.activeElement as HTMLElement | null)?.blur?.(); this.hud.touch(); if (p === 'finish') { this.due = performance.now() + STAND; this.send(s); } }
   }
   private open(p: Page) { this.pages.at(-1)?.el.classList.add('under'); this.pages.push(p); this.el.append(p.el); this.show(p.name); this.held = this.buttons(); p.open(); }
   private close() { if (this.pages.length < 2) return; this.pages.pop()!.el.remove(); const top = this.pages.at(-1)!; top.el.classList.remove('under'); this.show(top.name); top.open(); }
@@ -118,7 +118,7 @@ export class UI {
   private weatherPage() { return this.pick('weather', 'Weather', 'It changes the grip. Every weather has its own best times.', WEATHER_IDS, WEATHERS, 'weather', id => this.on.weather?.(id)); }
   private placePage() { return this.pick('place', 'Place', 'Another road. The game loads it and starts again.', PLACE_IDS, PLACES, 'place', id => this.on.place?.(id)); }
   /** Name of the list of times for this car, weather and road. */
-  private get sheet() { return sheetOf(this.s.car, this.s.weather, this.s.place); }
+  private get sheet() { return sheetOf(this.s.car, this.s.weather, this.s.place, !!this.map?.all); }
   private timesPage(mark: Entry | null = null): Page { this.table(); return new TimesPage({ car: this.sheet, about: this.s.weather === 'film' ? '' : weatherOf(this.s.weather).name, map: this.map, units: this.s.units, mark, driver: this.driver, scores: this.scores, back: this.backHint(), close: () => this.close() }); }
   private table() { if (this.scores.board < 0 && this.board) this.scores.board = this.board(); }
   private get way() { const m = this.map; return m ? distance(m.finish - m.start, this.s.units) : ''; }
@@ -166,7 +166,7 @@ export class UI {
     this.device(false); this.hud.touch(); const top = this.pages.at(-1); if (top instanceof EntryForm) return this.write(top, e); const n = KEYS[e.code], own = this.mine.has(e.code), stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
     if (e.repeat && own && !top) return stop();                                                         // the key that closed a page is still down
     if (e.metaKey || e.altKey || (e.ctrlKey && top)) return;
-    if (!e.repeat && this.isReady && !this.dead) { if (e.code === 'KeyF') { stop(); this.mine.add(e.code); this.on.fullscreen(); return; } if (e.code === 'KeyH' && this.pages.length < 2) { stop(); this.mine.add(e.code); this.change({ ...this.s, hud: !this.s.hud }); return; } }
+    if (!e.repeat && this.isReady && !this.dead) { if (e.code === 'KeyF') { stop(); this.mine.add(e.code); this.on.fullscreen(); return; } if (e.code === 'KeyM' && !top && this.map?.all) { stop(); this.mine.add(e.code); this.hud.atlas(); return; } if (e.code === 'KeyH' && this.pages.length < 2) { stop(); this.mine.add(e.code); this.change({ ...this.s, hud: !this.s.hud }); return; } }
     if (!top || !n) return; stop(); const link = document.activeElement; if (n === 'ok' && link instanceof HTMLAnchorElement) { if (!e.repeat) { this.mine.add(e.code); link.click(); } return; }
     if (e.repeat && (!own || n === 'ok' || n === 'back')) return;                                       // held down since the drive, or a key that must not repeat
     this.mine.add(e.code); if (performance.now() > this.guard) top.nav(n);

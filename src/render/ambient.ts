@@ -3,6 +3,7 @@ import type { Gpu } from '../core/gpu';
 import type { Loader } from '../core/loader';
 import type { Textures } from '../core/textures';
 import { endAt, reflect } from '../world/ends';
+import type { OpenMap } from '../world/make/worker';
 import { shortLight } from './short';
 
 export interface Ambient { params: GPUBuffer; numbers: Float32Array; volume: GPUTexture; open: GPUTexture; sky: GPUTexture; ground: GPUTexture; meta: any; haze: number; /** openness 0..1 at a place of the world */ openAt(x: number, y: number): number }
@@ -24,15 +25,16 @@ function join(a: Uint32Array, b: Uint32Array, na: number, nb: number): Uint32Arr
 /** So many places of the closed volume (2 m each) stand in front of those of the evening: all of them, because a weather can have the evening sun from the start on. */
 const BACK = 520;
 
-export async function loadAmbient(gpu: Gpu, loader: Loader, textures: Textures): Promise<Ambient> {
+/** map: how open the sky is over a map, the rest is the light of the old road (strip_at in ambient.wgsl) */
+export async function loadAmbient(gpu: Gpu, loader: Loader, textures: Textures, map: OpenMap | null = null): Promise<Ambient> {
   const d = gpu.device, [p, s, q, g] = await Promise.all([loader.pack('stage/light.pack'), loader.pack('sky/sky.pack'), loader.pack('sky/evening.pack'), loader.bytes('stage/ground_light.avif').then(b => textures.image(b, { kind: 'data', label: 'ground light' }))]);
-  const [z, y, x] = p.shape('amb'), [h, w] = p.shape('open'), [sh, sw] = s.shape('rgb9e5'), own = p.has('banks'), late = own ? x : q.shape('amb')[2] + BACK, open = await p.get<Uint8Array>('open'), banks = await (own ? p : q).get<Uint8Array>('banks'), clouds = await q.get<Uint8Array>('clouds'), o = p.meta.open, e = q.meta;
+  const [z, y, x] = p.shape('amb'), [h, w] = map ? [map.h, map.w] : p.shape('open'), [sh, sw] = s.shape('rgb9e5'), own = p.has('banks'), late = own ? x : q.shape('amb')[2] + BACK, open = map ? new Uint8Array(0) : await p.get<Uint8Array>('open'), banks = map ? open : await (own ? p : q).get<Uint8Array>('banks'), clouds = await q.get<Uint8Array>('clouds'), o = map ?? p.meta.open, e = q.meta;
   // ---- numbers: those of the pack for the closed sky, three more rows for the evening (AmbientParams in ambient.wgsl)
-  const numbers = new Float32Array(44), all = x + late, strips = Math.round(g.height / p.meta.ground.rows); numbers.set(p.meta.params); numbers[0] *= x / all; numbers[1] *= x / all; numbers[21] = 1 / strips; for (const i of [2, 12, 13]) numbers[i] /= 1.5;   // three more blocks of layers behind the six sides (short.ts)
+  const numbers = new Float32Array(44), all = x + late, strips = Math.round(g.height / p.meta.ground.rows); numbers.set(p.meta.params); if (map) numbers.set([map.x0, map.y0, 1 / (map.w * map.step), 1 / (map.h * map.step)], 16); numbers[0] *= x / all; numbers[1] *= x / all; numbers[21] = 1 / strips; for (const i of [2, 12, 13]) numbers[i] /= 1.5;   // three more blocks of layers behind the six sides (short.ts)
   const u = 1 / (e.amb.ds * all), s0 = e.amb.s0 - BACK * e.amb.ds, closed = await p.get<Uint32Array>('amb'), back = dimmed(closed, [z, y, x], s0 / e.amb.ds, own ? x : BACK, [0, 1, 2].map(k => e.up[k] / numbers[28 + k])); numbers.set([s0, u, (x + .5) / all - s0 * u, e.ground.strips - 1, ...e.ground.top, e.ground.s0, ...e.up, 1 / e.clouds.reach], 32); const params = d.createBuffer({ size: 176, usage: 72, label: 'ambient' }); d.queue.writeBuffer(params, 0, numbers);
   // ---- openness and banks of mist side by side in one picture; clouds as numbers of the sky picture (red alone, steps of 1/256)
-  const both = new Uint8Array(w * h * 2); for (let i = 0; i < w * h; i++) { both[2 * i] = open[i]; both[2 * i + 1] = banks[i]; } const cover = new Uint32Array(clouds.length), step = new Uint32Array(256); for (let i = 0; i < 256; i++) step[i] = (0x80000000 | Math.round(i * 256 / 255)) >>> 0; for (let i = 0; i < cover.length; i++) cover[i] = step[clouds[i]];
-  const at = { x: 0, y: 0 }, openAt = (px: number, py: number) => { at.x = px; at.y = py; reflect(endAt(px, py), at); const u = Math.min(Math.max((at.x - o.x0) / o.step - .5, 0), w - 1.001), v = Math.min(Math.max((at.y - o.y0) / o.step - .5, 0), h - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * w + i; return ((open[k] * (1 - a) + open[k + 1] * a) * (1 - b) + (open[k + w] * (1 - a) + open[k + w + 1] * a) * b) / 255; };
+  const both = map ? map.data : new Uint8Array(w * h * 2); if (!map) for (let i = 0; i < w * h; i++) { both[2 * i] = open[i]; both[2 * i + 1] = banks[i]; } const cover = new Uint32Array(clouds.length), step = new Uint32Array(256); for (let i = 0; i < 256; i++) step[i] = (0x80000000 | Math.round(i * 256 / 255)) >>> 0; for (let i = 0; i < cover.length; i++) cover[i] = step[clouds[i]];
+  const at = { x: 0, y: 0 }, openAt = (px: number, py: number) => { at.x = px; at.y = py; reflect(endAt(px, py), at); const u = Math.min(Math.max((at.x - o.x0) / o.step - .5, 0), w - 1.001), v = Math.min(Math.max((at.y - o.y0) / o.step - .5, 0), h - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = 2 * (j * w + i); return ((both[k] * (1 - a) + both[k + 2] * a) * (1 - b) + (both[k + 2 * w] * (1 - a) + both[k + 2 * w + 2] * a) * b) / 255; };
   return { params, numbers, meta: p.meta, haze: numbers[31], openAt, volume: upload(d, '3d', 'rgb9e5ufloat', 4, 'light volume', [{ size: [x, y, z * 1.5], data: shortLight(closed, [z, y, x]) }, { size: [late, y, z * 1.5], data: shortLight(own ? back : join(back, await q.get<Uint32Array>('amb'), BACK, late - BACK), [z, y, late]) }]), open: upload(d, '2d', 'rg8unorm', 2, 'openness, mist', [{ size: [w, h, 1], data: both }]),
     sky: upload(d, '2d', 'rgb9e5ufloat', 4, 'sky, clouds', [{ size: [sw, sh, 1], data: await s.get('rgb9e5') }, { size: [sw, clouds.length / sw, 1], data: cover }]), ground: g };
 }

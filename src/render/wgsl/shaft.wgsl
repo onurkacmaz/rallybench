@@ -21,7 +21,7 @@ struct ShaftU {
   if (z <= 0 || textureLoad(worldColor, c, 0).a <= 0) { return vec4f(1, 1e4, 0, 0); }                     // sky and cabin get no haze
   let rel = rel_from_depth((vec2f(c) + .5) * V.size.zw, z); let dist = length(rel); let l = min(dist, P.far); let dir = rel / dist; let dt = l / P.steps; let j = noise4(i.pos.xy, F.frame).x; let late = evening() * (1 - A.s.w); var sum = 0.0; var ws = 0.0; var through = 1.0;
   for (var k = 0.0; k < P.steps; k += 1) {
-    let p = V.cam + dir * (dt * (k + j)); var rho = .0006 + .0009 * exp(-p.z * .2); if (late > 0) { rho += .013 * late * mist_bank(p.xy) * mist_level(p.z); } let w = rho * through; through *= exp(-rho * dt * F.fog);   // density of the film's fog, see fog_between
+    let p = V.cam + dir * (dt * (k + j)); var rho = .0006 + .0009 * exp(min(-p.z * .2, .4)); if (late > 0) { rho += .013 * late * mist_bank(p.xy) * mist_level(p.z); } let w = rho * through; through *= exp(-rho * dt * F.fog);   // density of the film's fog, see fog_between
     let m = sun_baked_mean(p); sum += w * clamp(1 + P.strength * (sun_baked(p) - m) / (m + P.base), 0, P.most); ws += w;
   }
   return vec4f(mix(1, sum / max(ws, 1e-9), l / dist), dist, 0, 0);

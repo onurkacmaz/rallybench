@@ -1,9 +1,8 @@
 /** Cuts of the replay. Before it runs, the whole tape is looked through: which camera really shows the car on every stretch, which long stops nobody wants to see, where slow motion is worth it. */
 import type { Solid, Track } from '../world/track.ts';
 import { newCarState } from '../physics/state.ts';
-import { CHASE, CABIN, SHOTS, STOP, shotPlace, type Shot } from './cameras.ts';
+import { CHASE, CABIN, STOP, shotsOf, shotPlace, type Shot } from './cameras.ts';
 import { clamp, sst } from './mat.ts';
-import { FINISH, START } from './stage.ts';
 import type { Tape } from './tape.ts';
 
 /** One camera from t0 to t1, seconds on the tape. */
@@ -20,16 +19,17 @@ export class Director {
   private track: Track; private near: Solid[] = []; private x: number[] = []; private y: number[] = []; private z: number[] = []; private s: number[] = []; private d: number[] = []; private yaw: number[] = []; private p = { x: 0, y: 0, z: 0 };
   constructor(track: Track) { this.track = track; }
 
-  private views: Shot[] | null = null;
+  private views = new Map<Shot, Shot>();
   /** The cameras along the stage, every tripod where it has a free view. */
-  get shots(): Shot[] { return this.views ??= SHOTS.map(q => q.kind === 'stand' ? this.free(q) : q); }
+  get shots(): Shot[] { return shotsOf(this.track).map(q => this.seen(q)); }
+  private seen(q: Shot): Shot { if (q.kind !== 'stand') return q; let o = this.views.get(q); if (!o) this.views.set(q, o = this.free(q)); return o; }
   /** The camera for a car at the place s, or null behind the last one. */
-  shotAt(s: number): Shot | null { return this.shots.find(q => s >= q.from && s < q.to) ?? null; }
+  shotAt(s: number): Shot | null { const q = shotsOf(this.track).find(q => s >= q.from && s < q.to); return q ? this.seen(q) : null; }
 
   /** Looks through the tape; t0 = when the clock started, stop = the camera behind the finish. */
   plan(tape: Tape, t0: number, stop: Shot = STOP) {
     const n = Math.floor(tape.seconds / STEP) + 1, c = newCarState(), { x, y, z, s, d, yaw } = this; for (const a of [x, y, z, s, d, yaw]) a.length = n; for (let i = 0; i < n; i++) { tape.at(i * STEP, c); x[i] = c.x; y[i] = c.y; z[i] = c.z; s[i] = c.s; d[i] = c.d; yaw[i] = c.yaw; }
-    this.cuts = []; this.holes = []; this.slow = []; this.views = null; this.first = Math.max(0, t0 - 2.4); this.end = tape.seconds; const resets = tape.jumps.map(k => tape.timeOf(k)), begin = Math.ceil(this.first / STEP);
+    this.cuts = []; this.holes = []; this.slow = []; this.views.clear(); this.first = Math.max(0, t0 - 2.4); this.end = tape.seconds; const resets = tape.jumps.map(k => tape.timeOf(k)), begin = Math.ceil(this.first / STEP);
 
     // ---- a car that lies in the ditch for half a minute: one second of it is enough
     for (let a = begin, i = begin + 1; i <= n; i++) {
@@ -61,7 +61,7 @@ export class Director {
   private beside(tape: Tape, t: number, solid: number): Shot | null {
     const T = this.track, c = newCarState(), o = T.solids[solid], at = { s: 0, d: 0 }, i0 = Math.round(t / STEP), a = Math.max(i0 - 10, 0), b = Math.min(i0 + 22, this.x.length); tape.at(t, c); const hx = o ? (o.x + c.x) / 2 : c.x, hy = o ? (o.y + c.y) / 2 : c.y, to = o ? Math.atan2(o.x - c.x, o.y - c.y) : Math.atan2(c.vx, c.vy); let best: Shot | null = null, most = .7;
     for (const far of [5.8, 7, 5, 8.5]) for (const by of [58, 75, 40, 95, 115, 135]) for (const side of [1, -1]) {
-      const A = to + side * by * Math.PI / 180, x = hx + Math.sin(A) * far, y = hy + Math.cos(A) * far; T.project(x, y, c.s, at); const { s, d } = at, z = T.height(s, d) + 1.35; if (s < 1 || s > T.length - 1 || Math.abs(d) > 24) continue; let seen = 0, all = 0, free = true;
+      const A = to + side * by * Math.PI / 180, x = hx + Math.sin(A) * far, y = hy + Math.cos(A) * far; T.project(x, y, c.s, at); const { s, d } = at, z = T.height(s, d) + 1.35; if (T.within(s, 1) !== s || Math.abs(d) > 24) continue; let seen = 0, all = 0, free = true;
       for (let i = a; i < b && free; i++) {
         const dx = x - this.x[i], dy = y - this.y[i], sn = Math.sin(this.yaw[i]), cs = Math.cos(this.yaw[i]); if (Math.abs(dx * cs - dy * sn) < 1.9 && Math.abs(dx * sn + dy * cs) < 3) free = false; if (i < i0 - 3 || i > i0 + 14) continue; all++; let over = !this.behind(dx, dy, i);
         for (const k of [.3, .5, .7]) { T.project(this.x[i] + dx * k, this.y[i] + dy * k, s, at); if (T.height(at.s, at.d) > this.z[i] + .55 + (z - this.z[i] - .55) * k - .15) over = false; } if (over) seen++;
@@ -84,8 +84,8 @@ export class Director {
 
   // ---------------------------------------------------------------- is the car in the picture?
   private choose(shot: Shot, a: number, b: number): Shot {
-    if (this.good(shot, a, b)) return shot; const m = Math.min(b - 1, a + Math.round((b - a) * .55)), side = this.d[m] > 0 ? -1 : 1, s = clamp(this.s[m] + 7, 4, this.track.length - 4);
-    for (const m of [0, 2, -2, 4, -4]) for (const d of [side * 3.1, -side * 3.1]) { const q: Shot = { name: 'corner', kind: 'stand', from: 0, to: 0, s: clamp(s + m, 4, this.track.length - 4), d, h: 1.35, fov: 30, fov2: 50, near: 9 }; if (this.good(q, a, b) && !this.blocked(q, q.s!, a, b)) return q; }
+    if (this.good(shot, a, b)) return shot; const m = Math.min(b - 1, a + Math.round((b - a) * .55)), side = this.d[m] > 0 ? -1 : 1, s = this.track.within(this.s[m] + 7, 4);
+    for (const m of [0, 2, -2, 4, -4]) for (const d of [side * 3.1, -side * 3.1]) { const q: Shot = { name: 'corner', kind: 'stand', from: 0, to: 0, s: this.track.within(s + m, 4), d, h: 1.35, fov: 30, fov2: 50, near: 9 }; if (this.good(q, a, b) && !this.blocked(q, q.s!, a, b)) return q; }
     return Math.abs(this.d[m]) < 3 && this.cuts[this.cuts.length - 1]?.shot === CHASE ? CABIN : CHASE;
   }
 
@@ -93,7 +93,7 @@ export class Director {
   private free(q: Shot): Shot { for (const m of MOVES) if (!this.blocked(q, q.s! + m)) return m ? { ...q, s: q.s! + m } : q; return q; }
   /** The car drives from q.from to q.to on the road, or is at the places a … b of the tape. */
   private blocked(q: Shot, s: number, a = 0, b = 0): boolean {
-    const T = this.track, p = this.p, taped = b > a, first = taped ? a : Math.max(q.from, START), end = taped ? b : Math.min(q.to, FINISH + 78), step = taped ? 1 : 1.5; T.toWorld(s, q.d!, p); const cx = p.x, cy = p.y, z = p.z + q.h!, far = (q.near ?? 10) * 3.2; T.solidsNear(cx, cy, OVER, this.near);
+    const T = this.track, p = this.p, taped = b > a, first = taped ? a : Math.max(q.from, this.track.start), end = taped ? b : Math.min(q.to, this.track.finish + 78), step = taped ? 1 : 1.5; T.toWorld(s, q.d!, p); const cx = p.x, cy = p.y, z = p.z + q.h!, far = (q.near ?? 10) * 3.2; T.solidsNear(cx, cy, OVER, this.near);
     for (const o of this.near) {
       if (o.top < z - .25) continue; const dx = o.x - cx, dy = o.y - cy, l = Math.hypot(dx, dy), wide = o.type === 'sign' || o.type === 'board' ? .38 : Math.max(o.r, .03); if (l > OVER || (l > CLOSE && o.kind === 'fixed')) continue; if (l < .8 + o.r) return true;
       for (let t = first; t < end; t += step) {

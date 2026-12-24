@@ -17,27 +17,27 @@ import waterCode from './wgsl/water.wgsl?raw';
 /** Text of the shader module of the ground, without SHARED_GROUND in front of it. */
 export const GROUND_CODE = [rings, trackCode, common, roadCode, landCode, waterCode].join('\n');
 
-interface TexInfo { file: string; size: [number, number]; layers: number; srgb: boolean; compress?: boolean }
+export interface TexInfo { file: string; size: [number, number]; layers: number; srgb: boolean; compress?: boolean }
 interface RoadMeta { rows: number; cols: number; lods: { first: number; count: number; until: number }[] }
 interface LandMeta { bands: string[]; bandColumn: number; lodUntil: Record<string, number[]>; water: { cell: number; first: number[] } }
 /** id = number of the chunk + copy << 14 (0 = the stage, 1, 2 = its mirror image behind the start and the finish, src/world/ends.ts) */
 interface Draw { first: number; count: number; base: number; id: number }
 /** What a view draws. The entries are used again in every picture (n = how many count), so that nothing has to be thrown away. */
-class List { all: (Draw & { dist: number })[] = []; n = 0; add(first: number, count: number, base: number, id: number, dist: number) { const q = this.all[this.n++] ??= { first, count, base, id, dist }; q.first = first; q.count = count; q.base = base; q.id = id; q.dist = dist; }
+export class List { all: (Draw & { dist: number })[] = []; n = 0; add(first: number, count: number, base: number, id: number, dist: number) { const q = this.all[this.n++] ??= { first, count, base, id, dist }; q.first = first; q.count = count; q.base = base; q.id = id; q.dist = dist; }
   /** from near to far; the order hardly changes from picture to picture */
   sort() { const a = this.all; for (let i = 1; i < this.n; i++) { const q = a[i]; let k = i - 1; while (k >= 0 && a[k].dist > q.dist) { a[k + 1] = a[k]; k--; } a[k + 1] = q; } } }
-interface Lists { road: List; land: List; water: List }
+export interface Lists { road: List; land: List; water: List }
 /** Something that is drawn as a whole: chunk, copy, ball or box around it. */
 interface Ball { i: number; end: End; x: number; y: number; z: number; r: number }
 interface Box { i: number; end: End; lo: [number, number, number]; hi: [number, number, number] }
 /** Place of the planes around the view in ViewData.f. */
-const PLANES_AT = 92;
+export const PLANES_AT = 92;
 /** Is a ball (relative to the camera) inside of the view? */
-const inView = (f: ArrayLike<number>, x: number, y: number, z: number, r: number) => { for (let o = PLANES_AT; o < PLANES_AT + 20; o += 4) if (f[o] * x + f[o + 1] * y + f[o + 2] * z + f[o + 3] < -r) return false; return true; };
+export const inView = (f: ArrayLike<number>, x: number, y: number, z: number, r: number) => { for (let o = PLANES_AT; o < PLANES_AT + 20; o += 4) if (f[o] * x + f[o + 1] * y + f[o + 2] * z + f[o + 3] < -r) return false; return true; };
 const SHIFT = 14, idOf = (q: { i: number; end: End }) => q.i + (q.end << SHIFT);
 /** The copies of a piece of the stage from s0 to s1. */
 const copies = (s0: number, s1: number): End[] => [0, ...(s0 < REACH ? [1 as End] : []), ...(s1 > LENGTH - REACH ? [2 as End] : [])];
-type Kind = 'road' | 'land' | 'water';
+export type Kind = 'road' | 'land' | 'water';
 
 const A = (format: GPUVertexFormat, offset: number, shaderLocation: number): GPUVertexAttribute => ({ format, offset, shaderLocation });
 const BUFFERS: Record<Kind, GPUVertexBufferLayout> = {
@@ -48,15 +48,15 @@ const BUFFERS: Record<Kind, GPUVertexBufferLayout> = {
 
 export class Ground implements WorldPart {
   readonly name = 'ground'; readonly layout: GPUBindGroupLayout; readonly module: GPUShaderModule; group!: GPUBindGroup; ready = false;
-  private vb!: Record<Kind, GPUBuffer>; private ib!: Record<Kind, GPUBuffer>; private roadMeta!: RoadMeta; private landMeta!: LandMeta; private landChunks!: Float32Array; private roads: Ball[] = []; private lands: Box[] = []; private waters: Ball[] = [];
-  private lists = new Map<WorldView, Lists>(); private pipes = new Map<string, GPURenderPipeline>();
+  protected vb!: Record<Kind, GPUBuffer>; protected ib!: Record<Kind, GPUBuffer>; private roadMeta!: RoadMeta; private landMeta!: LandMeta; private landChunks!: Float32Array; private roads: Ball[] = []; private lands: Box[] = []; private waters: Ball[] = [];
+  protected lists = new Map<WorldView, Lists>(); private pipes = new Map<string, GPURenderPipeline>();
   /** for tests: which parts are drawn */
   show: Record<Kind, boolean> = { road: true, land: true, water: true };
   /** triangles in the last main view */
   triangles = 0;
 
   /** test: values for `override` numbers of the shaders, another text instead of GROUND_CODE, more shader text, ending of the fragment functions of the main view (test/road.ts) */
-  constructor(private R: Renderer, private test: { constants?: Record<string, number>; text?: string; code?: string; entry?: string } = {}) {
+  constructor(protected R: Renderer, private test: { constants?: Record<string, number>; text?: string; code?: string; entry?: string } = {}) {
     const { tex, smp, sto } = entry, F = 2; this.layout = layoutOf(R.gpu, 'ground', [{ ...smp(0), visibility: F }, { ...smp(1), visibility: F }, tex(2, 'float', '2d', F), tex(3, 'float', '2d', F), tex(4, 'float', '2d', F), tex(5, 'float', '2d-array', F), tex(6, 'float', '2d-array', F), tex(7, 'float', '2d-array', F), sto(8), sto(9), tex(10, 'float', '2d', F)]);
     this.module = shader(R.gpu.device, SHARED_GROUND + '\n' + (test.text ?? GROUND_CODE) + (test.code ?? ''), 'ground');
   }
@@ -76,9 +76,13 @@ export class Ground implements WorldPart {
       if (first[i + 1] <= first[i]) continue; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, z = 0; for (let k = first[i]; k < first[i + 1]; k++) { const o = wi[k] * 6; x0 = Math.min(x0, wv[o]); x1 = Math.max(x1, wv[o]); y0 = Math.min(y0, wv[o + 1]); y1 = Math.max(y1, wv[o + 1]); z = wv[o + 2]; }
       for (const end of copies(i * cell, (i + 1) * cell)) this.waters.push({ i, end, ...reflect(end, { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }), z, r: Math.hypot(x1 - x0, y1 - y0) / 2 + 1 });
     }
-    const load = async (k: string) => { const t = tex[k]; return this.R.textures.image(await loader.bytes('stage/' + t.file), { kind: t.srgb ? 'color' : 'data', layers: t.layers, compress: t.compress ?? t.srgb, label: k }); };
+    await this.finish(loader, tex, bufferOf(d, rc, U.STORAGE, 'road chunks'), bufferOf(d, lc, U.STORAGE, 'land chunks'));
+  }
+  /** Pictures of the surfaces, the bind group, the shaders of the main view. */
+  protected async finish(loader: Loader, tex: Record<string, TexInfo>, roads: GPUBuffer, lands: GPUBuffer) {
+    const d = this.R.gpu.device, load = async (k: string) => { const t = tex[k]; return this.R.textures.image(await loader.bytes('stage/' + t.file), { kind: t.srgb ? 'color' : 'data', layers: t.layers, compress: t.compress ?? t.srgb, label: k }); };
     const [ac, an, ck, tc, tn, no] = await Promise.all(['road_agg_c', 'road_agg_n', 'road_crack', 'tile_c', 'tile_n', 'noise'].map(load)), layers = (t: GPUTexture) => t.createView({ dimension: '2d-array' });
-    const sampler = (maxAnisotropy: number) => d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat', maxAnisotropy }), list: GPUBindingResource[] = [sampler(16), sampler(4), ac.createView(), an.createView(), ck.createView(), layers(tc), layers(tn), layers(no), { buffer: bufferOf(d, rc, U.STORAGE, 'road chunks') }, { buffer: bufferOf(d, lc, U.STORAGE, 'land chunks') }];
+    const sampler = (maxAnisotropy: number) => d.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat', maxAnisotropy }), list: GPUBindingResource[] = [sampler(16), sampler(4), ac.createView(), an.createView(), ck.createView(), layers(tc), layers(tn), layers(no), { buffer: roads }, { buffer: lands }];
     this.group = d.createBindGroup({ layout: this.layout, label: 'ground', entries: [...list, trackTexture(this.R.gpu).createView()].map((resource, binding) => ({ binding, resource })) });
     // the big shaders are compiled now and not in the first frame; when that fails the world stays without ground instead of without picture
     const v = this.R.main; try { await Promise.all((['road', 'land', 'water'] as Kind[]).map(async k => this.pipes.set(`${k} ${v.format} ${v.frontFace} ${v.target}`, await d.createRenderPipelineAsync(this.descriptor(k, v))))); this.ready = true; } catch (e) { console.error('ground:', String(e)); }
@@ -121,7 +125,7 @@ export class Ground implements WorldPart {
     const L = this.lists.get(v); if (!this.ready || !L) return; pass.setBindGroup(1, v.around); pass.setBindGroup(2, this.group);
     this.run(pass, v, 'road', 'uint16', L.road); this.run(pass, v, 'land', 'uint32', L.land); this.run(pass, v, 'water', 'uint32', L.water);
   }
-  private run(pass: GPURenderPassEncoder, v: WorldView, kind: Kind, format: GPUIndexFormat, l: List) {
+  protected run(pass: GPURenderPassEncoder, v: WorldView, kind: Kind, format: GPUIndexFormat, l: List) {
     if (!l.n) return; pass.setVertexBuffer(0, this.vb[kind]); pass.setIndexBuffer(this.ib[kind], format); const main = v.target === 'main';
     for (let turn = 0; turn < (main ? 1 : 2); turn++) {
       let ready = false; for (let i = 0; i < l.n; i++) { const q = l.all[i]; if (!main && (q.id >> SHIFT ? 1 : 0) !== turn) continue; if (!ready) { pass.setPipeline(this.pipe(kind, v, turn > 0)); ready = true; } pass.drawIndexed(q.count, 1, q.first, q.base, q.id); }
