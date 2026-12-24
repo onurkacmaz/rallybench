@@ -72,10 +72,10 @@ fn town_ground(i: TownIn) -> Ground {
   if (F.snow > 0) { if (i.lay == 0u || i.lay == 1u) { snow_road(&o, vec4f(n1.x, n1.y, n2.x, n2.y), vec2f(line, 0), over, geo, h); } else if (i.lay != 3u) { snow_land(&o, vec2f(n1.x, n3.x), geo); } }
   return o;
 }
-@fragment fn town_fs(i: TownIn) -> @location(0) vec4f { return vec4f(shade_ground(town_ground(i), i.rel, i.rel.xy + V.cam.xy, i.pix.xy, 0), 1); }
+@fragment fn town_fs(i: TownIn) -> @location(0) vec4f { return town_out(shade_ground(town_ground(i), i.rel, i.rel.xy + V.cam.xy, i.pix.xy, 0)); }
 /** Mean colours, for the cube around the car. */
 @fragment fn town_far(i: TownIn) -> @location(0) vec4f {
-  let P = i.rel.xy + V.cam.xy; let zone = plan_zone(P); var c = vec3f(.046, .045, .044); if (i.lay == 2u || i.lay == 3u) { c = vec3f(.17, .165, .155); if (zone == 13u || zone == 9u || zone == 10u) { c = vec3f(.055, .058, .022); } } else if (i.lay == 4u) { c = vec3f(.035, .034, .017); } let n = normalize(i.normal); c = mix(c * mix(1, .6, sat(F.wet)), SNOW * .8, F.snow * .8 * step(.5, n.z)); let q = max(dot(n, normalize(-i.rel)), .03); let w = sat(F.wet) * (film_share(q, .3, .02) + .04) * (1 - F.snow) * step(.5, n.z); return vec4f(c * ground_light(P, 1) * (1 - w) + shine_at(i.rel, n, n, .3, .02) * w, 1);
+  let P = i.rel.xy + V.cam.xy; let zone = plan_zone(P); var c = vec3f(.046, .045, .044); if (i.lay == 2u || i.lay == 3u) { c = vec3f(.17, .165, .155); if (zone == 13u || zone == 9u || zone == 10u) { c = vec3f(.055, .058, .022); } } else if (i.lay == 4u) { c = vec3f(.035, .034, .017); } let n = normalize(i.normal); c = mix(c * mix(1, .6, sat(F.wet)), SNOW * .8, F.snow * .8 * step(.5, n.z)); let q = max(dot(n, normalize(-i.rel)), .03); let w = sat(F.wet) * (film_share(q, .3, .02) + .04) * (1 - F.snow) * step(.5, n.z); return town_out(c * ground_light(P, 1) * (1 - w) + shine_at(i.rel, n, n, .3, .02) * w);
 }
 
 // ---------------------------------------------------------------- river and sea: one level plane; the ground lies over it wherever there is land
@@ -86,4 +86,4 @@ fn sea_color(rel: vec3f, dx: vec2f, dy: vec2f) -> vec3f {
   let P = rel.xy + V.cam.xy; let t = F.time; let a = textureSampleGrad(noiseTex, softRepeat, P / 9 + vec2f(.021, .013) * t, N_WATER, dx / 9, dy / 9); let b = textureSampleGrad(noiseTex, softRepeat, P / 3.1 + vec2f(-.033, .026) * t + .4, N_WATER, dx / 3.1, dy / 3.1); let far = length(rel); let n = normalize(vec3f(-(a.xy + b.zw - 1) * mix(.16, .05, smoothstep(30.0, 400.0, far)), 1));
   let v = normalize(-rel); let r = reflect(-v, n); let f = fresnel1(.02, max(dot(n, v), .02)); let P3 = rel + V.cam; let e = ambient_fetch(P, 1).zp; var c = vec3f(.018, .030, .030) * e * (1 - f) + town_reflect(P3, normalize(vec3f(r.xy, abs(r.z))), 2) * f; if (F.sun > 0) { let h = normalize(F.sunDir + v); let q = max(dot(n, F.sunDir), 0); c += F.sunColor * F.sun * sun_glitter() * q * fresnel1(.02, sat(dot(v, h))) * ggx(sat(dot(n, h)), q, max(dot(n, v), .02), .22); } return c;
 }
-@fragment fn sea_fs(i: SeaIn) -> @location(0) vec4f { let P = i.rel.xy; return vec4f(sea_color(i.rel, dpdx(P), dpdy(P)), 1); }
+@fragment fn sea_fs(i: SeaIn) -> @location(0) vec4f { let P = i.rel.xy; return town_out(sea_color(i.rel, dpdx(P), dpdy(P))); }

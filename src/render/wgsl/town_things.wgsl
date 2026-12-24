@@ -25,8 +25,8 @@ fn thing_surface(i: ThingIn, sheet: vec3f) -> Surface {
     case 14u: { let r = town_reflect(i.rel + V.cam, reflect(normalize(i.rel), normalize(N + vec3f(sin(F.time * 2 + i.rel.x * 0 + (i.rel.x + V.cam.x) * 5), cos(F.time * 1.7 + (i.rel.y + V.cam.y) * 5), 0) * .04)), 2); s.albedo *= .3; s.rough = .1; s.emit = r * .35; } case 15u: { s.emit = i.color.rgb * select(.2, 2.5, fract(F.time * .6) < .5); } default: {} }
   if (snowy > 0 && i.made != 4u && i.made != 14u && i.made != 11u) { s.albedo = mix(s.albedo, SNOW, snowy); s.rough = mix(s.rough, .85, snowy); s.coat *= 1 - snowy; s.metal *= 1 - snowy; } s.rough *= mix(1, .8, sat(F.wet)); return s;
 }
-@fragment fn thing_fs(i: ThingIn) -> @location(0) vec4f { let a = dpdx(i.uv); let b = dpdy(i.uv); let sheet = textureSampleGrad(townSheet, linearClamp, i.uv, a, b).rgb; let s = thing_surface(i, sheet); var m = vec3f(0); if (s.coat > 0) { m = town_reflect(i.rel + V.cam, reflect(normalize(i.rel), s.normal), i.height + 1); } return vec4f(town_lit(s, i.rel, i.height, i.pix.xy, m), 1); }
-@fragment fn thing_far(i: ThingIn) -> @location(0) vec4f { let sheet = textureSampleBias(townSheet, linearClamp, i.uv, 1).rgb; let s = thing_surface(i, sheet); return vec4f(town_plain(s.albedo, s.normal, i.rel, i.height) + s.emit, 1); }
+@fragment fn thing_fs(i: ThingIn) -> @location(0) vec4f { let a = dpdx(i.uv); let b = dpdy(i.uv); let sheet = textureSampleGrad(townSheet, linearClamp, i.uv, a, b).rgb; let s = thing_surface(i, sheet); var m = vec3f(0); if (s.coat > 0) { m = town_reflect(i.rel + V.cam, reflect(normalize(i.rel), s.normal), i.height + 1); } return town_out(town_lit(s, i.rel, i.height, i.pix.xy, m)); }
+@fragment fn thing_far(i: ThingIn) -> @location(0) vec4f { let sheet = textureSampleBias(townSheet, linearClamp, i.uv, 1).rgb; let s = thing_surface(i, sheet); return town_out(town_plain(s.albedo, s.normal, i.rel, i.height) + s.emit); }
 
 // ---------------------------------------------------------------- marks of the tyres on dry streets: ribbons just over the ground
 struct SkidIn { @builtin(position) pix: vec4f, @location(0) at: vec2f, @location(1) dark: f32, @location(2) rel: vec3f }

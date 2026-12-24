@@ -54,7 +54,7 @@ fn wood_place(p: vec3f, k: u32) -> WoodPlace {
   return WoodPlace(vec2f(.5) + vec2f(dot(q, S.woodR.xyz), -dot(q, S.woodU.xyz)) * step, .5 + (dot(q, S.woodD.xyz) + near) / deep, step, deep);
 }
 /** Beyond both pictures: as much light as the wood lets through on average. */
-fn wood_far(p: vec3f) -> f32 { let o = openness(p.xy); return .10 + .85 * o * o; }
+fn wood_far(p: vec3f) -> f32 { var o = openness(p.xy); if (town()) { let k = sat((p.z - 3) / max(textureSampleLevel(openMap, linearClamp, town_uv(p.xy), 0.0).b * 40, 4.0)); o = mix(o, 1, k); } return .10 + .85 * o * o; }
 fn wood_tap(p: vec3f) -> f32 { let k = wood_layer(p, .97); if (k > 1u) { return wood_far(p); } let q = wood_place(p, k); return textureSampleCompareLevel(woodMap, shadowCompare, q.uv, k, q.z); }
 /** For vertices: four reads around the place. */
 fn wood_soft(p: vec3f) -> f32 { let k = wood_layer(p, .96); if (k > 1u) { return wood_far(p); } let q = wood_place(p, k); let r = q.step * select(.16, .42, k == 1u); var s = 0.0; for (var i = 0u; i < 4u; i++) { let e = vec2f(f32(i & 1u) * 2 - 1, f32(i >> 1u) * 2 - 1); s += textureSampleCompareLevel(woodMap, shadowCompare, q.uv + (e + e.yx * vec2f(.4, -.4)) * r, k, q.z); } return s * .25; }

@@ -8,6 +8,8 @@ struct TownThing { x: vec4f, y: vec4f, z: vec4f, k: vec4f }                // ro
 
 fn plan_kerb(p: vec2f) -> f32 { return (textureSampleLevel(townPlan, linearClamp, (p - A.open.xy + .5) / vec2f(textureDimensions(townPlan)), 0).r * 255 - 128) * (3.0 / 127); }
 fn plan_zone(p: vec2f) -> u32 { return u32(textureLoad(townPlan, clamp(vec2i(floor(p - A.open.xy + .5)), vec2i(0), vec2i(textureDimensions(townPlan)) - 1), 0).g * 255 + .5); }
+/** x to the fifth, also where rounding has made x a little less than nothing. */
+fn five(x: f32) -> f32 { let y = max(x, 0); return y * y * y * y * y; }
 /** Three whole numbers to one between 0 and 1. */
 fn lot3(a: u32, b: u32, c: u32) -> f32 { return f32(hash_u(hash_u(hash_u(a * 1009u + 17u) + b * 9176u) + c * 6151u) & 0xffffu) / 65535; }
 /** The same smooth noise as townNoise() in src/world/town.ts. */
@@ -24,6 +26,8 @@ fn town_reflect(p: vec3f, r: vec3f, h: f32) -> vec3f {
   let w = evening(); let wall = mix(A.up.rgb * closed_gain(), A.lateUp.rgb * 1.6, w) * F.sky * (.16 * m.r + .03) + town_glow(p.xy) * .10; let q = floor(vec2f(atan2(r.y, r.x) * 14, r.z * 22)); let lit = step(.72, lot3(u32(i32(q.x) + 512), u32(i32(q.y) + 512), 5u)); let night = vec3f(.060, .043, .024) * (F.finish.y * lit);
   if (r.z < -.02) { return wall * .6 + town_glow(p.xy) * .12; } return mix(wall + night, sky_color(normalize(vec3f(r.xy, max(r.z, .02)))), up);
 }
+/** What a shader of the city gives back. A single number that is none would spread over half of the picture. */
+fn town_out(c: vec3f) -> vec4f { return vec4f(min(max(c, vec3f(0)), vec3f(60)), 1); }
 /** Light that a surface of the city sends to the eye: soft light, sun, lamps of the car, its own light. */
 fn town_lit(s: Surface, rel: vec3f, height: f32, pix: vec2f, mirror: vec3f) -> vec3f {
   let P = rel.xy + V.cam.xy; var sun = 0.0; if (F.sun > 0) { sun = sun_visible(rel, s.geo, pix); } return shade(s, rel, ambient_fetch(P + s.geo.xy * 2.2, height), sun, mirror) + beside_lamps(rel, s.normal, 0) * s.albedo;
