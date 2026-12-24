@@ -49,7 +49,7 @@ export function begin(g, name, k = 0) {
   const h = T.sample(at.s).heading + Math.sign(at.d || 1) * (c.way ?? 0) * R, side = (c.offs?.[k] ?? c.off ?? 0) * Math.sign(at.d || 1), x = w.x - Math.sin(h) * c.from - Math.cos(h) * side, y = w.y - Math.cos(h) * c.from + Math.sin(h) * side, p = { s: 0, d: 0 }; T.project(x, y, at.s, p);
   g.auto = false; g.put(p.s, p.d, 0); B.place(p.s, p.d, h - T.sample(p.s).heading + (c.turn ?? 0) * R, c.turn ? 0 : c.v); if (c.turn) { B.vel[0] = Math.sin(h) * c.v; B.vel[1] = Math.cos(h) * c.v; }
   if (c.up) { B.pos[2] += c.up; B.attitude(B.yaw, (c.tip ?? 0) * R, (c.roll ?? 0) * R); B.vel[2] = -(c.fall ?? 0); } if (c.spin) for (let i = 0; i < 3; i++) B.rot[i] = c.spin[i];
-  B.write(g.a); B.write(g.b); const I = g.input, D = g.driver, out = { steer: 0, throttle: c.gas ? 1 : 0, brake: 0, handbrake: 0, rear: 1, clutch: c.gas ? 0 : 1, slide: 0, turn: 0, loose: 0 }; I.poll = () => { const i = I.drive; I.actions.clear(); i.steer = i.brake = i.handbrake = i.throttle = 0; };
+  B.write(g.a); B.write(g.b); const I = g.input, D = g.driver, out = { steer: 0, throttle: c.gas ? 1 : 0, brake: 0, handbrake: 0, rear: 1, clutch: c.gas ? 0 : 1, slide: 0, turn: 0, loose: 0, bite: 0 }; I.poll = () => { const i = I.drive; I.actions.clear(); i.steer = i.brake = i.handbrake = i.throttle = 0; };
   let n = 480 * (c.gas ? c.run ?? 3 : c.from ? c.from / c.v + .5 : .1); D.step = (i, m) => { if (n-- > 0) return out; delete D.step; return D.step(i, m); };      // nobody steers until it has happened
 }
 /** A new run that starts with this crash. */

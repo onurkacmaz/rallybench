@@ -54,7 +54,8 @@ await part('slide', 'slides that a person starts on purpose, and catches 0.2 s l
   for (const [name, start] of Object.entries(starts)) for (const [help, least] of [[0, name[0] === 'h' ? 20 : name[0] === 'f' ? 1 : 10], [.5, name[0] === 'h' ? 14 : name[0] === 'f' ? 1 : 5]]) /* the hands never ask for more than the tyres hold, so a flick alone hardly slides */ for (const hands of [false, true]) {
     const c = new Car(plane()), d = new Driver(c), i = newInput(), m = { ...KEYS, help }, past = []; c.place(0, 0, 0, 25); i.throttle = .3; for (let k = 0; k < HZ / 2; k++) c.step(d.step(i, m)); let most = 0;
     for (let k = 0; k < HZ * 5; k++) { const t = k * DT, b = slideOf(c); past.push(b); const seen = past[Math.max(0, past.length - HZ * .2 - 1)]; i.brake = i.handbrake = i.throttle = 0; if (t < 1) start(t, i); else { i.steer = 0; i.throttle = 1; } if (hands && t > .5 && Math.abs(seen) > 9) { i.steer = seen > 0 ? -1 : 1; i.throttle = 1; } c.step(d.step(i, m)); most = Math.max(most, Math.abs(b)); }
-    ok(`${name}, help ${help}, ${hands ? 'counter steering with the keys' : 'hands off'}`, most > least && most < 60 && c.speed > 15, `slides up to ${most.toFixed(0).padStart(2)}°, drives on with ${(c.speed * 3.6).toFixed(0)} km/h`);
+    ok(`${name}, help ${help}, ${hands ? 'counter steering with the keys' : 'hands off'}`, (name[0] === 'b' ? most < 12 : most > least && most < 60) && c.speed > 15,                      // braking keeps the car in line, only the others begin a slide
+      `slides up to ${most.toFixed(0).padStart(2)}°, drives on with ${(c.speed * 3.6).toFixed(0)} km/h`);
   }
 });
 

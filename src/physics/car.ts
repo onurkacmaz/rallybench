@@ -21,10 +21,12 @@ export interface Controls {
   clutch: number;
   /** a slide on purpose (drift.ts): how much of one it is, 0 … 1 (the drive goes to the rear axle, the wheels turn further), help to turn, rad/s², + = to the right, and the share of their grip that the rear tyres lose; 0 in any other drive */
   slide: number; turn: number; loose: number;
+  /** the foot on the brake: how much of the extra grip (CarParams.brakeGrip) the tyres have */
+  bite: number;
 }
 /** Largest angle of the front wheels: who slides on purpose may turn them further, or the car could not go straight on while its nose points into the wood. */
 export const lockOf = (p: CarParams, slide: number) => p.steerMax + Math.max(0, .88 - p.steerMax) * slide;
-export const newControls = (): Controls => ({ steer: 0, throttle: 0, brake: 0, handbrake: 0, rear: 1, clutch: 0, slide: 0, turn: 0, loose: 0 });
+export const newControls = (): Controls => ({ steer: 0, throttle: 0, brake: 0, handbrake: 0, rear: 1, clutch: 0, slide: 0, turn: 0, loose: 0, bite: 0 });
 
 const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
 const sst = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -102,7 +104,7 @@ export class Car {
     { const far = lockOf(p, c.slide), st = this.steerNow = clamp(c.steer, -far, far), k = p.ackermann * st * st * p.trackHalf / p.wheelbase; this.steer[0] = st - k; this.steer[1] = st + k; }
     this.rim.step(rimAngle(this.steerNow, p.steerMax));
 
-    let Fx = 0, Fy = 0, Fz = 0, Mx = 0, My = 0, Mz = 0, sumLoad = 0; const gx = -G * rz0, gy = -G * fz0, gz = -G * uz, rear = ((p as { rearGrip?: number }).rearGrip ?? 1) * (1 - c.loose);
+    let Fx = 0, Fy = 0, Fz = 0, Mx = 0, My = 0, Mz = 0, sumLoad = 0; const gx = -G * rz0, gy = -G * fz0, gz = -G * uz, rear = ((p as { rearGrip?: number }).rearGrip ?? 1) * (1 - c.loose), bite = 1 + p.brakeGrip * c.bite;
     for (let i = 0; i < 4; i++) {
       const lx = this.wx[i], ly = this.wy[i] - p.cgY, lz = p.tyreR + this.heave[i] - p.cgZ, hx = rx0 * lx + fx0 * ly + ux * lz, hy = ry0 * lx + fy0 * ly + uy * lz, hz = rz0 * lx + fz0 * ly + uz * lz, wxp = pos[0] + hx, wyp = pos[1] + hy, wzp = pos[2] + hz;
       g.project(wxp, wyp, this.ws[i], this.sd); const s = this.sd.s, d = this.sd.d; this.ws[i] = s; this.wd[i] = d;
@@ -115,7 +117,7 @@ export class Car {
       let N = 0; if (press > 0) { N = p.tyreRate * press - p.tyreDamp * vn * Math.min(1, press * 100); if (press > p.rimGap) N += (press - p.rimGap) * p.rimRate * (vn < 0 ? 1 : .15); if (press > .025 && vn > 0) N *= 1 - (1 - p.tyreReturn) * Math.min(1, (press - .025) * 40) * Math.min(1, vn * 5); N = clamp(N, 0, p.loadMax); }
       this.cx[i] = wxp - nx * dist; this.cy[i] = wyp - ny * dist; this.cz[i] = wzp - nz * dist; let slipX = 0, slipY = 0; const U = this.spinV[i] * p.tyreR;
       if (N > 0) {
-        const G_ = g.surface(s, d, this.sf); G_.water *= p.water; this.water[i] = G_.water; this.dirt[i] = G_.dirt; this.soft[i] = G_.soft; mixGrip(p, G_.water, G_.dirt, G_.soft, G_.patch, speed, this.grip); if (i > 1) this.grip.mu *= rear; if (speed < 6 && G_.soft > 0) this.grip.mu *= 1 + DIG * G_.soft * (1 - speed / 6);
+        const G_ = g.surface(s, d, this.sf); G_.water *= p.water; this.water[i] = G_.water; this.dirt[i] = G_.dirt; this.soft[i] = G_.soft; mixGrip(p, G_.water, G_.dirt, G_.soft, G_.patch, speed, this.grip); this.grip.mu *= bite; if (i > 1) this.grip.mu *= rear; if (speed < 6 && G_.soft > 0) this.grip.mu *= 1 + DIG * G_.soft * (1 - speed / 6);
         // directions in the road plane: forward = normal × axle, side = forward × normal
         let tx = ny * az - nz * ay, ty = nz * ax - nx * az, tz = nx * ay - ny * ax; const tl = 1 / Math.sqrt(tx * tx + ty * ty + tz * tz); tx *= tl; ty *= tl; tz *= tl; const bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx;
         const qx = hx - nx * dist, qy = hy - ny * dist, qz = hz - nz * dist, cvx = vel[0] + oy * qz - oz * qy, cvy = vel[1] + oz * qx - ox * qz, cvz = vel[2] + ox * qy - oy * qx, Vx = cvx * tx + cvy * ty + cvz * tz, Vy = cvx * bx + cvy * by + cvz * bz;

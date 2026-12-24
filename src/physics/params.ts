@@ -80,7 +80,9 @@ export const CAR = {
   centre: { preload: 30, ramp: .10, viscous: 9 }, front: { preload: 15, ramp: .15, viscous: 4 }, rear: { preload: 30, ramp: .30, viscous: 8 },
 
   // ---- brakes, N m per wheel at full pedal
-  brakeFront: 2200, brakeRear: 1750, handbrakeRear: 2800,
+  brakeFront: 2600, brakeRear: 1750, handbrakeRear: 2800,
+  /** the tyres hold so much better while the driver brakes (share): the roads are long, the cars fast, and a corner should not begin with a skid */
+  brakeGrip: .18,
 
   // ---- air: 0.5 · density · area · coefficient
   drag: .56, liftFront: .10, liftRear: .24, airY: .1, airZ: .62,
@@ -113,7 +115,9 @@ export const HANDS = {
   /** fastest movement of the front wheels, rad/s, and how directly they follow, s */
   rate: 4.6, lag: .024,
   /** how much of the wheelspin the help takes away, and how much less while a steering key is pressed; how much more a rear wheel may lock then. A stab of the brake lets the tail come round; a foot that stays on the brake for longer than `stab` seconds does not: `sure` = how much of `dare` it takes away */
-  spinHelp: .8, spinTurn: .85, lockTurn: .5, stab: .3, sure: 1,
+  spinHelp: .8, spinTurn: .85, lockTurn: .1, stab: .3, sure: 1,
+  /** Braking keeps the car in line (sliding on purpose is the business of the handbrake). Slip angle of the tail, rad, from which that begins and at which it is all there; what the rear brakes give up for a full key and for a tail that comes round; help to turn back, rad/s² per rad and per rad/s, and the most of it */
+  line: [.04, .16], ease: .35, easeTail: .75, right: [42, 5], rightMost: 7,
   // ---- pedals: seconds from nothing to full and back
   gas: .12, gasOff: .06, brake: .12, brakeOff: .06,
 };

@@ -38,7 +38,7 @@ const HOSHI: CarParams = {
 /** Short hatchback on wide arches: much more push, little turning mass, most of it on the rear wheels. */
 const KOBOLD: CarParams = {
   ...CAR, bodyMass: 1120, Ipitch: 1620, Iroll: 510, Iyaw: 1790, cgY: .06, cgZ: .47, spring: [37e3, 36e3], damperBump: [1600, 1550], bar: [700, 200],
-  torque: [0, 95, 140, 196, 252, 270, 266, 248, 218, 154], noBoost: .54, engineInertia: .105, top: [13.2, 20.0, 27.0, 34.2, 41.8, 49.8], frontShare: .20, rearGrip: .91, drag: .62, liftFront: .02, liftRear: .04, brakeFront: 2350, brakeRear: 1900, handbrakeRear: 3000, halfW: .89, nose: 1.99, tail: -1.82,
+  torque: [0, 95, 140, 196, 252, 270, 266, 248, 218, 154], noBoost: .54, engineInertia: .105, top: [13.2, 20.0, 27.0, 34.2, 41.8, 49.8], frontShare: .20, rearGrip: .91, drag: .62, liftFront: .02, liftRear: .04, brakeFront: 2750, brakeRear: 1850, handbrakeRear: 3000, halfW: .89, nose: 1.99, tail: -1.82,
 };
 
 export const CARS: Record<CarId, CarSpec> = {

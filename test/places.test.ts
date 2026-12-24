@@ -14,7 +14,7 @@ import { paceNotes } from '../src/game/stage.ts';
 import { DEFAULT_SETTINGS } from '../src/types.ts';
 
 let bad = 0; const ok = (name, good, note = '') => { if (!good) bad++; console.log(good ? 'ok   ' : 'WRONG', name, note); };
-const film = await loadTrack(), boards = [fingerprint(film)]; ok('the road of the film keeps its number', boards[0] === 10907);
+const film = await loadTrack(), boards = [fingerprint(film)]; ok('the road of the film keeps its number', boards[0] === 19109);
 for (const id of PLACE_IDS.filter(p => PLACES[p].folder && !PLACES[p].city && (!process.argv[2] || process.argv[2] === p))) {
   console.log('\n' + PLACES[id].name); const dir = new URL(`../public/assets/${PLACES[id].folder}/`, import.meta.url); ok('all files are there', ['track.pack', 'road.pack', 'land.pack', 'scatter.pack', 'props.pack', 'light.pack', 'ground_light.avif'].every(f => fs.existsSync(new URL(f, dir))));
   const T = await loadTrack(id), n = fingerprint(T); ok('a table of times of its own', !boards.includes(n) && T.meta.place === id && sheetOf('varg', 'film', id) === `varg.${id}`, n); boards.push(n);

@@ -12,7 +12,7 @@ import { Game } from '../src/game/game.ts';
 import { paceNotes } from '../src/game/stage.ts';
 import { DEFAULT_SETTINGS } from '../src/types.ts';
 
-let bad = 0; const ok = (name, good, note = '') => { if (!good) bad++; console.log(good ? 'ok   ' : 'WRONG', name, note); }, pack = f => parsePack(new Uint8Array(fs.readFileSync(new URL('../public/assets/' + f, import.meta.url)))), boards = [10907];
+let bad = 0; const ok = (name, good, note = '') => { if (!good) bad++; console.log(good ? 'ok   ' : 'WRONG', name, note); }, pack = f => parsePack(new Uint8Array(fs.readFileSync(new URL('../public/assets/' + f, import.meta.url)))), boards = [19109];
 for (const id of PLACE_IDS.filter(p => !process.argv[2] || process.argv[2] === p)) {
   settle(id); const P = PLACES[id], T = P.city ? await TownTrack.of(pack(P.map + '/town.pack')) : await MapTrack.of(pack(`${P.folder ?? 'stage'}/track.pack`), pack(P.map + '/map.pack')), n = fingerprint(T); console.log(`\n${P.name}: ${(T.length / 1e3).toFixed(1)} km, ${T.roads.length} roads`);
   ok('a table of times of its own', !boards.includes(n) && sheetOf('varg', 'film', id, true).endsWith('long'), n); boards.push(n); ok('five minutes even at top speed', T.length / 48.5 > 300, `${(T.length / 48.5 / 60).toFixed(1)} min at 175 km/h`);

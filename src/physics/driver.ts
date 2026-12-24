@@ -43,7 +43,7 @@ export class Driver {
   readonly slide = new Drifter();
 
   constructor(car: Car) { this.car = car; }
-  reset() { this.key = this.gas = this.pedal = this.tread = this.still = this.wait = this.clutch = 0; this.grip = this.lock = this.lockR = 1; this.reverse = this.down = false; const o = this.out; o.steer = o.throttle = o.brake = o.handbrake = o.clutch = 0; o.rear = 1; o.slide = o.turn = o.loose = 0; this.side = this.beat = 0; this.slide.reset(); }
+  reset() { this.key = this.gas = this.pedal = this.tread = this.still = this.wait = this.clutch = 0; this.grip = this.lock = this.lockR = 1; this.reverse = this.down = false; const o = this.out; o.steer = o.throttle = o.brake = o.handbrake = o.clutch = 0; o.rear = 1; o.slide = o.turn = o.loose = o.bite = 0; this.side = this.beat = 0; this.slide.reset(); }
 
   /** Angle of the front wheels at which the front tyres roll without slip. */
   freeAngle(): number { const c = this.car, v = c.speed, side = c.sideSpeed - c.rot[2] * (c.p.yFront - c.p.cgY); return atan2(side, Math.max(Math.abs(v), 2.5)) * sst(1.5, 5, v); }
@@ -72,7 +72,7 @@ export class Driver {
     // best slip of the front tyres on this ground, and the share of their side force that is asked for: the key alone, a little of the road while there is no key
     const T = p.tarmac, s2 = Math.max(c.soft[0], c.soft[1]), d2 = Math.max(c.dirt[0], c.dirt[1]) * (1 - s2), best = T.peakY * (1 - s2 - d2) + p.dirt.peakY * d2 + p.soft.peakY * s2;
     const lane = clamp(this.side, -.5 * G, .5 * G), wide = clamp(this.side, -H.lane * G, H.lane * G), road = v > 3 ? lane / (.8 * G) * H.road * help * (1 - Math.abs(k)) * sst(5, 12, v) : 0, q = clamp(k + road, -1, 1);
-    // a stab of the brake lets the tail come round, a foot that stays on the brake does not
+    // how long the foot has been on the brake: after a moment the hands dare less
     this.tread = this.pedal > .3 && !this.reverse ? this.tread + DT : 0; const long = sst(H.stab, H.stab + .3, this.tread);
     // the tail: slip angle of the rear axle, + = the nose points to the right of the way that it goes. The player may throw it out; only when it comes round too far the hands steer against it
     const tail = v > 3 ? atan2(r * (p.cgY - p.yRear) - c.sideSpeed, V) : 0, room = H.catchFrom + H.catchFree * (1 - help) + H.dare * (1 - H.sure * long) * Math.max(0, k * Math.sign(tail)), much = Math.sign(tail) * Math.max(0, Math.abs(tail) - room);
@@ -80,7 +80,7 @@ export class Driver {
     // a key against the slide, or none any more: the rear tyres push the tail back by themselves, so hard that the car would swing over to the other side. The front axle holds against that and lets the tail come back so fast that it stands still when it is in line
     const off = 1 - Math.abs(k), way = Math.sign(tail), home = sst(.03, .12, -tail * Math.sign(k)) * (1 - off) + sst(.03, .12, Math.abs(tail)) * off, back = way * clamp(H.hold * sst(0, best, Math.abs(tail)) + way * (k * .9 * G / V + off * lane / V - tail / H.back - r) * H.meet, -1 + (1 - H.push) * off, 1);
     const share = (x: number) => Math.sign(x) * tan(asin(Math.min(Math.abs(x), .995)) / T.shape) / tan(Math.PI / 2 / T.shape) * best * H.slip, ask = share(q) * (1 - home) + share(back) * home;
-    const slide = free + ask - (1 - home) * ((H.catch + H.catchHelp * help) * much + (H.calm + H.calmHelp * help) * off * (r - wide / V) * sst(8, 20, v)), calm = sst(2.5, 8, v), goal = v < 0 ? k * p.steerMax : clamp(k * p.steerMax * (1 - calm) + slide * calm, -p.steerMax, p.steerMax), S = this.slide; S.easy = this.roam; S.step(c, k, this.reverse ? 0 : this.gas, inp.handbrake, help, DT); const far = lockOf(p, S.share), aim = S.share > 0 && v > -1 ? goal + (clamp(free + share(S.side), -far, far) - goal) * S.share : goal;
+    const slide = free + ask - (1 - home) * ((H.catch + H.catchHelp * help) * much + (H.calm + H.calmHelp * help) * off * (r - wide / V) * sst(8, 20, v)), calm = sst(2.5, 8, v), goal = v < 0 ? k * p.steerMax : clamp(k * p.steerMax * (1 - calm) + slide * calm, -p.steerMax, p.steerMax), S = this.slide; S.easy = this.roam; S.step(c, k, this.reverse ? 0 : this.gas, inp.handbrake, this.reverse ? 0 : this.pedal, help, DT); const far = lockOf(p, S.share), aim = S.share > 0 && v > -1 ? goal + (clamp(free + share(S.side), -far, far) - goal) * S.share : goal;
     o.steer += clamp((aim - o.steer) * (1 - exp(-DT / H.lag)), -H.rate * DT, H.rate * DT);
 
     // ---- pedals; with the automatic gearbox the brake key drives backwards after a stop
@@ -96,9 +96,12 @@ export class Driver {
     // each axle for itself: the foot learns the pressure that the tyres hold, and gives way at once when they slip too much
     this.lock = clamp(this.lock + DT * (stopF > 0 ? -Math.min(stopF, 1.5) * LOCK.down : Math.min(-stopF, .5) * LOCK.up), .08, 1); this.lockR = clamp(this.lockR + DT * (stopR > 0 ? -Math.min(stopR, 1.5) * LOCK.down : Math.min(-stopR, .5) * LOCK.up), .08, 1); this.grip = clamp(this.grip + DT * (spin > 0 ? -Math.min(spin, 2) * 8 : -spin * 2.6), .12, 1);
     o.throttle = this.gas * (1 - footGas * (1 - this.grip)); const held = av > 2.5 && v * dir > 0 ? footStop : 0, pF = 1 - held * (1 - this.lock * (1 - clamp(stopF * LOCK.give, 0, .7))), pR = 1 - held * (1 - this.lockR * (1 - clamp(stopR * LOCK.give, 0, .7))); o.brake = this.pedal * pF; o.rear = pR / pF; o.handbrake = inp.handbrake;
+    // the foot on the brake and no hand on the handbrake: the car stays in line
+    const foot = av > 2 && v > 0 && !this.reverse ? this.pedal * (1 - Math.min(1, inp.handbrake * 2)) : 0, out = sst(H.line[0], H.line[1], Math.abs(tail)); o.bite = foot; o.rear *= 1 - foot * Math.max(H.ease * press, H.easeTail * out);
+    const right = foot > 0 ? -clamp((tail - way * H.line[0]) * H.right[0] * out + (tail * r > 0 ? r - lane / V : 0) * H.right[1] * out, -H.rightMost, H.rightMost) * foot * (1 - S.share) : 0;
 
     // sideways the wheels may spin as they like
-    o.slide = S.share; o.turn = S.turn; o.loose = S.loose; if (S.share > 0 && !this.reverse) o.throttle += (this.gas - o.throttle) * S.share;
+    o.slide = S.share; o.turn = S.turn + right; o.loose = S.loose; if (S.share > 0 && !this.reverse) o.throttle += (this.gas - o.throttle) * S.share;
 
     // ---- clutch: held before the start, let in quickly at the start
     const hold = inp.clutch > .5; this.clutch = hold ? 1 : toward(this.clutch, 0, DT / .16); o.clutch = Math.max(this.clutch, inp.clutch); if (hold && av < 1) { o.throttle = Math.min(o.throttle, clamp((4700 - D.rpm) / 500, 0, 1)); this.grip = 1; }

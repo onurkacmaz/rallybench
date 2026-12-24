@@ -19,7 +19,7 @@ export const driftCar = (p: CarParams): CarParams => ({
 export const DRIFT = {
   /** angle that a full key asks for, rad: at once, after it has been held for `later` seconds, and with the handbrake */ angle: .80, deep: 1.0, later: [.5, 1.5], hand: 1.15,
   /** how fast the wish grows, and how fast it goes over to the other side, rad/s */ grow: 3.0, over: 5.0,
-  /** no key but the gas: the angle stays for so many seconds, then it comes back with this time, s; foot off the gas, s */ stay: .30, back: 1.3, lift: .35,
+  /** no key but the gas: the angle stays for so many seconds, then it comes back with this time, s; foot off the gas, s; foot on the brake, s */ stay: .30, back: 1.3, lift: .35, stop: .14,
   /** the turning: seconds in which the car gets to the angle, most that is asked for besides the turning of its way, rad/s; how directly it follows, 1/s, and the strongest help, rad/s² */ time: .20, turn: 2.6, gain: 11, help: 11,
   /** what the rear tyres lose while they slide, on tarmac */ loose: .22,
   /** side force of the front tyres (share) that a key asks for. At first the tail comes round and the car goes on where it went; who holds the key for so many seconds, or pulls the handbrake, is drawn into the bend as tightly as the ground allows */ draw: [.45, 1], tight: [.35, 1.0],
@@ -48,9 +48,9 @@ export class Drifter {
     T.sample(c.s + way * clamp(D.see[0] + V * D.see[1], 6, 30), P); const d = clamp(c.d + key * way * D.aside, Math.min(0, 1.5 - P.edgeL), Math.max(0, P.edgeR - 1.5)), x = P.x + cos(P.heading) * d - c.pos[0], y = P.y - sin(P.heading) * d - c.pos[1]; this.need = clamp(2 * V * (x * vy - y * vx) / Math.max(x * x + y * y, 9), -12, 12);
   }
 
-  /** One step. key −1 … 1, gas and hand(brake) 0 … 1, help 0 … 1. Leaves its answer in share, side, turn, loose. */
-  step(c: Car, key: number, gas: number, hand: number, help: number, dt: number) {
-    const D = DRIFT, side = c.sideSpeed, v = c.speed, V = this.speed = Math.sqrt(side * side + v * v); this.angle = V > 1.5 ? atan2(-side, v) : 0; const b = this.angle, a = Math.abs(b), pull = Math.max(gas, hand), press = Math.abs(key);
+  /** One step. key −1 … 1, gas, hand(brake) and brake 0 … 1, help 0 … 1. Leaves its answer in share, side, turn, loose. */
+  step(c: Car, key: number, gas: number, hand: number, brake: number, help: number, dt: number) {
+    const D = DRIFT, side = c.sideSpeed, v = c.speed, V = this.speed = Math.sqrt(side * side + v * v); this.angle = V > 1.5 ? atan2(-side, v) : 0; const b = this.angle, a = Math.abs(b), pull = Math.max(gas * (1 - brake), hand), press = Math.abs(key);
     // ---- in a normal drive the handbrake begins it, and it ends with a straight car, in a spin, or when the car stands
     this.pushed = this.easy && gas > .85 && press > .85 && a > D.step && b * key > 0 && V > 6 ? this.pushed + dt : 0;
     if (this.always) this.armed = true; else if ((hand > .5 && press > .3 && V > 4) || this.pushed > D.push) { this.armed = true; this.straight = 0; } else if (this.armed) { this.straight = a < .12 && (press < .15 || gas < .1) ? this.straight + dt : Math.max(0, this.straight - dt); if (this.straight > .15 || V < 1.5 || a > 2.2 || (gas < .1 && hand < .1 && a < .25)) { this.armed = false; } }
@@ -58,9 +58,9 @@ export class Drifter {
     // ---- the wish
     const size = this.always ? 1 : D.tame, most = size * (hand > .5 ? D.hand : D.angle + (D.deep - D.angle) * sst(D.later[0], D.later[1], this.held));
     if (press > .08 && pull > .1) { const goal = key * most * Math.min(1, pull * 1.5), across = goal * this.wish < 0 || Math.abs(this.wish) < .05; this.held = goal * this.wish > 0 ? this.held + dt : 0; this.free = 0; this.wish = toward(this.wish, goal, dt * (across ? D.over : D.grow)); }
-    else { this.held = 0; this.free += dt; if (pull <= .1) this.wish -= this.wish * Math.min(1, dt / D.lift); else if (this.free > D.stay) this.wish -= this.wish * Math.min(1, dt / D.back); }
+    else { this.held = 0; this.free += dt; if (pull <= .1) this.wish -= this.wish * Math.min(1, dt / (D.lift + (D.stop - D.lift) * brake)); else if (this.free > D.stay) this.wish -= this.wish * Math.min(1, dt / D.back); }
     // ---- how much of a drift this is: a wish or a slide, and wheels on the ground
-    const on = sst(.03, .16, Math.max(Math.abs(this.wish), pull > .1 ? a * .8 : a * .5)) * (a > 1.9 ? 0 : 1); this.share = toward(this.share, on, dt * (on > this.share ? 12 : 5)); const ground = clamp(1 - c.air * 8, 0, 1), way = sst(D.slow[0], D.slow[1], V);
+    const on = sst(.03, .16, Math.max(Math.abs(this.wish), pull > .1 ? a * .8 : a * .5)) * (a > 1.9 ? 0 : 1); this.share = toward(this.share, on, dt * (on > this.share ? 12 : 5 - 3.2 * brake)); const ground = clamp(1 - c.air * 8, 0, 1), way = sst(D.slow[0], D.slow[1], V);
     // ---- turning: that of the way, and what is missing for the angle; on the spot the key is a turning speed
     const have = c.acc[0] * cos(b) + c.acc[1] * sin(b), path = clamp(have / Math.max(V, 4), -1.6, 1.6), r = -c.rot[2], want = way * (path + clamp((this.wish - b) / D.time, -D.turn, D.turn)) + (1 - way) * key * pull * D.spot;
     this.turn = clamp((want - r) * D.gain, -D.help, D.help) * this.share * ground * (pull > .1 || a > .1 ? 1 : 0);

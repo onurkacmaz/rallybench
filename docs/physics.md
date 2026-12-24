@@ -43,9 +43,11 @@ sound(game.car, game.events); ui.update(game.hud, game.playRate);
 
 A key is not an angle of the wheels. The front wheels point by themselves where the front axle really goes (as castor does it in a car); the key adds the slip that gives the wanted share of the side force. So the car turns in as hard as the ground allows at any speed, and the tail is free to come round to about 25°.
 
-**Into a slide:** foot off the throttle and a key, a stab of the brake and a key (a brake that stays down for longer than .3 s keeps the car straight), a flick to the other side first, or the handbrake (it opens the clutch, the rear wheels stop at once, the engine keeps its revs). Handbrake and key begin a slide on purpose, which the car then holds as long as the gas is down ([drift.md](drift.md)). **Out of it:** let the key go or press the other one. The rear tyres push the tail back by themselves, so hard that the car would swing over to the other side; the front axle holds against that (`HANDS.hold`, `back`), and the tail stands still when it is in line.
+**Into a slide:** foot off the throttle and a key, a flick to the other side first, or the handbrake (it opens the clutch, the rear wheels stop at once, the engine keeps its revs). Handbrake and key begin a slide on purpose, which the car then holds as long as the gas is down ([drift.md](drift.md)). **Out of it:** let the key go or press the other one. The rear tyres push the tail back by themselves, so hard that the car would swing over to the other side; the front axle holds against that (`HANDS.hold`, `back`), and the tail stands still when it is in line.
 
 The **steering help** (0 … 1) catches a tail that comes round too far, calms the car and lets it follow the road a little while no key is pressed; it also takes away a part of the wheelspin. The brakes never lock for long, each axle has a foot of its own.
+
+**The brake keeps the car in line** (`line`, `ease`, `right` in `HANDS`). Once it was a second way into a slide: brake and key threw the tail out by 30°. Since the handbrake begins slides that is only a nuisance: now the rear brakes give way when the wheels are turned or the tail comes round, the car is helped back into line, and the tyres hold 18 % better as long as the foot is down (`brakeGrip`). With the key held all the time the tail moves by 7°; from 100 km/h the car stands after 40 m on dry tarmac. In a slide the brake ends it within half a second.
 
 | help .5, key held 1 – 1.5 s | 60 | 80 | 100 km/h |
 |---|---|---|---|
