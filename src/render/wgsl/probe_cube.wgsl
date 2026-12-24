@@ -6,8 +6,8 @@ struct FullOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 @group(1) @binding(1) var faceDepth: texture_depth_2d;
 /** One face: colour with fog, alpha = 1 / distance (0 = sky). */
 @fragment fn face_finish(i: FullOut) -> @location(0) vec4f {
-  let p = vec2i(i.pos.xy); let c = textureLoad(faceColor, p, 0); let z = textureLoad(faceDepth, p, 0); if (z <= 0) { return vec4f(c.rgb, 0); }
-  let rel = rel_from_depth(i.uv, z); return vec4f(fog_apply(c.rgb, rel, 1.0), 1 / max(length(rel), .1));
+  let p = vec2i(i.pos.xy); let c = textureLoad(faceColor, p, 0); let z = textureLoad(faceDepth, p, 0); if (z <= 0) { return sound(vec4f(c.rgb, 0)); }
+  let rel = rel_from_depth(i.uv, z); return sound(vec4f(fog_apply(c.rgb, rel, 1.0), 1 / max(length(rel), .1)));
 }
 
 // ---------------------------------------------------------------- directions and faces, WebGPU order +X -X +Y -Y +Z -Z
@@ -25,10 +25,10 @@ struct CubeU { off: array<vec4f, 6>, step: vec4f, taps: array<vec4f, 24> }   // 
 
 /** Every direction looks up the point that the faces have seen there and follows it to the present place of the car. cubeA = faces, cubeB = result of the last frame. */
 @compute @workgroup_size(8, 8) fn resolve(@builtin(global_invocation_id) id: vec3u) {
-  let size = textureDimensions(cubeOut).x; let dir = normalize(cube_dir(id.z, (vec2f(id.xy) + .5) / f32(size) * 2 - 1)); let was = textureSampleLevel(cubeB, linearClamp, dir, 0); var w = was.a; var k = id.z; var c = vec4f(0); var known = 1.0;
-  for (var i = 0; i < 2; i++) { let d = dir + Q.off[k].xyz * min(w, .5); k = cube_side(d); known = Q.off[k].w; c = textureSampleLevel(cubeA, linearClamp, d, 0); w = c.a; }
+  let size = textureDimensions(cubeOut).x; let dir = normalize(cube_dir(id.z, (vec2f(id.xy) + .5) / f32(size) * 2 - 1)); let was = sound(textureSampleLevel(cubeB, linearClamp, dir, 0)); var w = was.a; var k = id.z; var c = vec4f(0); var known = 1.0;
+  for (var i = 0; i < 2; i++) { let d = dir + Q.off[k].xyz * min(w, .5); k = cube_side(d); known = Q.off[k].w; c = sound(textureSampleLevel(cubeA, linearClamp, d, 0)); w = c.a; }
   if (known < .5) { c = vec4f(sky_color(normalize(vec3f(dir.xy, max(dir.z, .02)))) * (.06 + .5 * openness(world_fold(F.carPos).xy)), .05); }
-  let old = textureSampleLevel(cubeB, linearClamp, dir + Q.step.xyz * min(c.a, .5), 0); textureStore(cubeOut, id.xy, id.z, mix(old, c, Q.step.w));
+  let old = sound(textureSampleLevel(cubeB, linearClamp, dir + Q.step.xyz * min(c.a, .5), 0)); textureStore(cubeOut, id.xy, id.z, mix(old, c, Q.step.w));
 }
 /** Mean of four texels. */
 @compute @workgroup_size(8, 8) fn shrink(@builtin(global_invocation_id) id: vec3u) {

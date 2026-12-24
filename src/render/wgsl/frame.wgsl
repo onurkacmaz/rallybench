@@ -44,6 +44,8 @@ struct View {
 
 fn sat(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn sq(x: f32) -> f32 { return x * x; }
+/** Numbers that are none, or endless, become 0. Looked at as bits: compilers may take every comparison with them away. For pictures that are read again in the next frame, where one of them would stay for ever. */
+fn sound(c: vec4f) -> vec4f { return select(c, vec4f(0), (bitcast<vec4u>(c) & vec4u(0x7fffffffu)) >= vec4u(0x7f800000u)); }
 fn lum(c: vec3f) -> f32 { return dot(c, vec3f(.2126, .7152, .0722)); }
 fn srgb_to_linear(c: vec3f) -> vec3f { return select(pow((c + .055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(.04045)); }
 

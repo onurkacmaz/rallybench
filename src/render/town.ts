@@ -92,7 +92,7 @@ const STEM: Record<string, string> = { ground: 'town', sea: 'sea', face: 'face',
 class Seen { all: { t: Tile; dist: number }[] = []; n = 0;
   choose(tiles: Tile[], v: WorldView, far: number) { const f = v.data.f, c = v.data.pos; this.n = 0; for (const t of tiles) { const x = t.x - c[0], y = t.y - c[1], z = t.z - c[2], dist = Math.sqrt(x * x + y * y + z * z) - t.r; if (dist > far || !inView(f, x, y, z, t.r)) continue; const q = this.all[this.n++] ??= { t, dist }; q.t = t; q.dist = dist; } const a = this.all; for (let i = 1; i < this.n; i++) { const q = a[i]; let k = i - 1; while (k >= 0 && a[k].dist > q.dist) { a[k + 1] = a[k]; k--; } a[k + 1] = q; } }
 }
-const reach = (v: WorldView, far: number) => (v.target === 'main' ? far : Math.min(v.far, far));
+const reach = (v: WorldView, far: number) => (v.target === 'main' ? far : v.target === 'cube' ? 340 : Math.min(v.far, far));
 
 /** Streets, pavements, hills; the river and the sea. */
 export class TownGround implements WorldPart {

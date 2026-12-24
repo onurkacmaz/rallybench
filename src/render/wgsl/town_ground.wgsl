@@ -82,8 +82,9 @@ fn town_ground(i: TownIn) -> Ground {
 struct SeaIn { @builtin(position) pix: vec4f, @location(0) rel: vec3f }
 override SEA: f32 = .35;
 @vertex fn sea_vs(@builtin(vertex_index) k: u32) -> SeaIn { let q = vec2f(f32(k & 1u), f32((k >> 1u) & 1u)); let c = array<vec2f, 6>(vec2f(-1, -1), vec2f(1, -1), vec2f(1, 1), vec2f(-1, -1), vec2f(1, 1), vec2f(-1, 1))[k]; var o: SeaIn; o.rel = vec3f(c * 7000 + q * 0, SEA - V.cam.z); o.pix = V.viewProj * vec4f(o.rel, 1); return o; }
-fn sea_color(rel: vec3f, dx: vec2f, dy: vec2f) -> vec3f {
-  let P = rel.xy + V.cam.xy; let t = F.time; let a = textureSampleGrad(noiseTex, softRepeat, P / 9 + vec2f(.021, .013) * t, N_WATER, dx / 9, dy / 9); let b = textureSampleGrad(noiseTex, softRepeat, P / 3.1 + vec2f(-.033, .026) * t + .4, N_WATER, dx / 3.1, dy / 3.1); let far = length(rel); let n = normalize(vec3f(-(a.xy + b.zw - 1) * mix(.16, .05, smoothstep(30.0, 400.0, far)), 1));
+fn sea_color(rel: vec3f) -> vec3f {
+  // the size of a pixel on the water out of the angle: differences between neighbours are worth nothing at the horizon
+  let P = rel.xy + V.cam.xy; let t = F.time; let far = length(rel); let ray = 2 * V.tanX * V.size.z * far; let foot = ray * sqrt(min(far / max(abs(rel.z), .3), 400.0)); let size = f32(textureDimensions(noiseTex).x); let a = textureSampleLevel(noiseTex, softRepeat, P / 9 + vec2f(.021, .013) * t, N_WATER, log2(max(foot * size / 9, 1.0))); let b = textureSampleLevel(noiseTex, softRepeat, P / 3.1 + vec2f(-.033, .026) * t + .4, N_WATER, log2(max(foot * size / 3.1, 1.0))); let n = normalize(vec3f(-(a.xy + b.zw - 1) * mix(.16, .05, smoothstep(30.0, 400.0, far)), 1));
   let v = normalize(-rel); let r = reflect(-v, n); let f = fresnel1(.02, max(dot(n, v), .02)); let P3 = rel + V.cam; let e = ambient_fetch(P, 1).zp; var c = vec3f(.018, .030, .030) * e * (1 - f) + town_reflect(P3, normalize(vec3f(r.xy, abs(r.z))), 2) * f; if (F.sun > 0) { let h = normalize(F.sunDir + v); let q = max(dot(n, F.sunDir), 0); c += F.sunColor * F.sun * sun_glitter() * q * fresnel1(.02, sat(dot(v, h))) * ggx(sat(dot(n, h)), q, max(dot(n, v), .02), .22); } return c;
 }
-@fragment fn sea_fs(i: SeaIn) -> @location(0) vec4f { let P = i.rel.xy; return town_out(sea_color(i.rel, dpdx(P), dpdy(P))); }
+@fragment fn sea_fs(i: SeaIn) -> @location(0) vec4f { return town_out(sea_color(i.rel)); }

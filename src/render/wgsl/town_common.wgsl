@@ -26,8 +26,8 @@ fn town_reflect(p: vec3f, r: vec3f, h: f32) -> vec3f {
   let w = evening(); let wall = mix(A.up.rgb * closed_gain(), A.lateUp.rgb * 1.6, w) * F.sky * (.16 * m.r + .03) + town_glow(p.xy) * .10; let q = floor(vec2f(atan2(r.y, r.x) * 14, r.z * 22)); let lit = step(.72, lot3(u32(i32(q.x) + 512), u32(i32(q.y) + 512), 5u)); let night = vec3f(.060, .043, .024) * (F.finish.y * lit);
   if (r.z < -.02) { return wall * .6 + town_glow(p.xy) * .12; } return mix(wall + night, sky_color(normalize(vec3f(r.xy, max(r.z, .02)))), up);
 }
-/** What a shader of the city gives back. A single number that is none would spread over half of the picture. */
-fn town_out(c: vec3f) -> vec4f { return vec4f(min(max(c, vec3f(0)), vec3f(60)), 1); }
+/** What a shader of the city gives back: no number that is none, nothing brighter than a lamp. */
+fn town_out(c: vec3f) -> vec4f { return vec4f(clamp(sound(vec4f(c, 0)).rgb, vec3f(0), vec3f(60)), 1); }
 /** Light that a surface of the city sends to the eye: soft light, sun, lamps of the car, its own light. */
 fn town_lit(s: Surface, rel: vec3f, height: f32, pix: vec2f, mirror: vec3f) -> vec3f {
   let P = rel.xy + V.cam.xy; var sun = 0.0; if (F.sun > 0) { sun = sun_visible(rel, s.geo, pix); } return shade(s, rel, ambient_fetch(P + s.geo.xy * 2.2, height), sun, mirror) + beside_lamps(rel, s.normal, 0) * s.albedo;

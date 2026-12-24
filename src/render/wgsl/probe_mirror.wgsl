@@ -19,9 +19,9 @@ fn first_other(p: vec2i, last: i32, reach: i32, cover: bool) -> i32 {
   let last = size.y - 1; let ray = V.forward + V.right * (i.uv.x * 2 - 1) * V.tanX + V.up * (1 - i.uv.y * 2) * V.tanY; var fill = covered(p);
   if (!fill && dot(V.mirrorClip.xyz, ray) < .12 && open_sky(p)) { let q = first_other(p, last, 64, false); if (covered(vec2i(p.x, q))) { fill = true; p.y = q; } }
   if (fill) { p.y = first_other(p, last, size.y, true); }
-  let c = textureLoad(mirrorColor, p, 0); let z = textureLoad(mirrorDepth, p, 0); if (z <= 0) { return vec4f(c.rgb, 0); }
+  let c = textureLoad(mirrorColor, p, 0); let z = textureLoad(mirrorDepth, p, 0); if (z <= 0) { return sound(vec4f(c.rgb, 0)); }
   let rel = rel_from_depth((vec2f(p) + .5) / vec2f(size), z); let n = V.mirrorClip.xyz; let below = dot(n, V.cam) + V.mirrorClip.w; let rise = dot(n, rel); let t = sat(-below / max(rise, 1e-4));
-  let f = fog_between(V.cam + rel * t, V.cam + rel); return vec4f(mix(c.rgb, f.sky + f.sun, f.amount), 1 / max(length(rel), .1));
+  let f = fog_between(V.cam + rel * t, V.cam + rel); return sound(vec4f(mix(c.rgb, f.sky + f.sun, f.amount), 1 / max(length(rel), .1)));
 }
 
 @group(1) @binding(2) var blurIn: texture_2d<f32>;
