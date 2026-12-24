@@ -11,8 +11,8 @@ fn mirror_level(w: f32) -> f32 { let v = w * w * .5; let k = floor(.5 * log2(1 +
 
 /** The cube seen from the place rel instead of the middle of the cube. */
 fn cube_at(rel: vec3f, r: vec3f, lv: f32) -> vec3f { let c = F.carPos + F.carY * .3 + F.carZ * 1.35 - V.cam; let q = textureSampleLevel(aroundCube, linearClamp, r, max(lv, 1.0)).a; return textureSampleLevel(aroundCube, linearClamp, r + (rel - c) * min(q, .12), lv).rgb; }
-/** Level of the cube that is blurred by w (standard deviation in radians). */
-fn cube_level(w: f32) -> f32 { return min(4.45 * sqrt(w), 6.0); }
+/** Level of the cube that is blurred by w (standard deviation in radians). A smooth film seen from above can come out a little below nothing (film_heights is only fitted): the root of that is no number, and a level that is none reads anything. */
+fn cube_level(w: f32) -> f32 { return min(4.45 * sqrt(max(w, .002)), 6.0); }
 
 /** What the ray r (unit vector) sees that leaves the ground at rel, blurred by w (radians, in the vertical); alpha = 1 / distance of it. near0 = the same as a first guess, steps = how often the guess is improved.
     The mirrored picture belongs to the plane of the road, the point does not lie in it and the ray is another one: follow the ray to the thing that it meets, mirror this place at the plane and see where it lies in the picture. */
