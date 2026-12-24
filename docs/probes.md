@@ -66,6 +66,8 @@ Changes are smoothed with 30 ms: trees at 35 m/s make the cabin flicker softly.
 
 ## Worth knowing
 
+* The cube of a frame is mixed with the one before, and wet ground in it mirrors the last cube: one number that is none (NaN) would stay for ever and turn the car and the road black. `sound()` in `frame.wgsl` throws such numbers out, by their bits, wherever a picture is read again later: faces and cube, mirror, and the picture before the anti-aliasing.
+
 - Do not add up the times of single passes on Apple graphics: they overlap. Whole frame with and without mirror and cube at 1080p on an M4 Pro: about .7 ms (best times; before `film_at` came in).
 - Known fault: from 0 to 10 degrees above the horizon the cube is too bright in the wood (frames 150, 300, 495: .040, .098, .086; film .031, .020, .058). Its faces draw trees up to 120 m only, and the fixed alpha limit of .5 (`imp_fragment` in `scatter_shade.wgsl`) drops trunks thinner than a pixel, so white sky stands under the crowns.
 - Proposed, not built in: `maxDist: 320, far: 400` for the faces in `probes.ts` (+.05 ms per picture on an M4 Pro) and a limit of its own for every tree, `select(.5, clamp(noise4(i.pos.xy, select(F.frame + 3, bitcast<u32>(i.misc.x), V.kind == 2)).x, .04, .96), V.kind != 1)`, also in `test/plants_lab/`, from which the shader is made. Measured with `i.tone.x` as the seed: .029, .027, .058, cabin at most .05 stops darker in the middle of its parts. That seed changes in the evening light, `i.misc.x` does not but is untested; one limit for all trees makes it worse (.114 in 300).

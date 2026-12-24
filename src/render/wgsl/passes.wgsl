@@ -7,8 +7,8 @@ struct FsOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 @group(1) @binding(1) var depth: texture_depth_2d;
 @group(1) @binding(2) var more: texture_2d<f32>;
 @fragment fn fog(i: FsOut) -> @location(0) vec4f {
-  let p = vec2i(i.pos.xy); let c = textureLoad(color, p, 0); let z = textureLoad(depth, p, 0); if (c.a <= 0 || z <= 0) { return c; }
-  let rel = rel_from_depth(i.uv, z); return vec4f(fog_apply(c.rgb, rel, shaft_at(more, i.uv, length(rel))), c.a);
+  let p = vec2i(i.pos.xy); let c = sound(min(textureLoad(color, p, 0), vec4f(2e4))); let z = textureLoad(depth, p, 0); if (c.a <= 0 || z <= 0) { return c; }                 // behind this pass every picture is mixed with the one before it
+  let rel = rel_from_depth(i.uv, z); return sound(vec4f(fog_apply(c.rgb, rel, shaft_at(more, i.uv, length(rel))), c.a));
 }
 /** The picture in the road: the way through the fog starts at the plane of the road, not at the mirrored camera. */
 @fragment fn mirror_fog(i: FsOut) -> @location(0) vec4f {
