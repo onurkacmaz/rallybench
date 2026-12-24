@@ -106,6 +106,7 @@ export class Cameras {
   far = false;
   /** what has shaken the car, and the time of this picture on the same clock */
   jerks: readonly Jerk[] = []; now = 0;
+  /** drift mode: the eyes follow the way of the car much farther to the side */ sideways = false;
   /** where a hit throws a camera at this moment, 1 = as far as it goes: to the right, ahead and up in the car */
   private thrown = [0, 0, 0];
   private sideNow = 0;
@@ -137,7 +138,7 @@ export class Cameras {
   private onCar(c: CarState, mode: CameraMode, st: Settings, look: Look, dt: number, fresh: boolean, k: number) {
     const V = this.view, o = this.inCar, t = c.t, az = c.az, hit = Math.min(Math.abs(az), 14) / 14, n = (f: number, s: number) => vnoise(t * f, s * 3.1, s);
     // the head turns a little into the corner; with the tail out it looks to where the car really goes. Only to the right, up to 13 degrees: to the left the camera looks already, and the helmet of the driver would hide the road
-    const head = mode === 'bonnet' ? .45 : 1, sp = Math.hypot(c.vx, c.vy), slide = sp > 2 && c.speed > 0 ? turn(c.yaw, Math.atan2(c.vx, c.vy)) : 0, out = sst(.05, .17, Math.abs(slide)), there = slide > 0 ? Math.min(slide * .72, .23) : mode === 'cockpit' ? 0 : Math.max(slide * .72, -.23), into = (clamp(c.yawRate * .11 + c.steerWheel * .00055, -.10, .10) * (1 - out) + there * out * (mode === 'cockpit' ? 1 : .7)) * sst(2, 9, Math.abs(c.speed)), round = look.yaw + into * k, wantY = mode === 'bonnet' ? round : clamp(round, ...reach(mode)), wantP = Math.max(look.pitch, lowest(mode, this.open)); if (fresh) { this.lookYaw.set(wantY); this.lookPitch.set(wantP); this.leanX.set(0); this.leanY.set(0); this.leanZ.set(0); }
+    const head = mode === 'bonnet' ? .45 : 1, sp = Math.hypot(c.vx, c.vy), slide = sp > 2 && c.speed > 0 ? turn(c.yaw, Math.atan2(c.vx, c.vy)) : 0, out = sst(.05, .17, Math.abs(slide)), far = this.sideways ? .62 : .23, there = slide > 0 ? Math.min(slide * .72, far) : mode === 'cockpit' ? (this.sideways ? Math.max(slide * .72, -.30) : 0) : Math.max(slide * .72, -far), into = (clamp(c.yawRate * .11 + c.steerWheel * .00055, -.10, .10) * (1 - out) + there * out * (mode === 'cockpit' ? 1 : .7)) * sst(2, 9, Math.abs(c.speed)), round = look.yaw + into * k, wantY = mode === 'bonnet' ? round : clamp(round, ...reach(mode)), wantP = Math.max(look.pitch, lowest(mode, this.open)); if (fresh) { this.lookYaw.set(wantY); this.lookPitch.set(wantP); this.leanX.set(0); this.leanY.set(0); this.leanZ.set(0); }
     const yaw = this.lookYaw.step(wantY, Math.abs(this.lookYaw.x) > 1.2 ? 3 : 1.3, .95, dt), pitch = this.lookPitch.step(wantP, 2.4, .9, dt); const tip = this.leanX.step(clamp(-c.ay, -11, 11) * .0026 * head, 1.4, .75, dt), lx = tip < 0 && mode === 'cockpit' ? tip * .5 : tip, ly = this.leanY.step(clamp(-c.ax, -11, 11) * .0036 * head, 1.6, .75, dt), lz = this.leanZ.step(clamp(-az, -16, 16) * .0006, 3.2, .5, dt);
     o.set(mode === 'cockpit' ? this.hero : mode === 'driver' ? this.driver : this.bonnet);
     // turning the head: about the neck behind the lens, not about the lens

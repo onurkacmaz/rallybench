@@ -39,7 +39,7 @@ VARG, HOSHI, KOBOLD, KESTREL, NORDLYS and all other brands on the cars, the name
 
 *Pictures of the running game, nothing is retouched.*
 
-Three roads (spruce forest, birch wood, high moor), three cars, seven weathers from evening sun to snow. *Free drive* in the menu is the same road without clock, finish and penalties: both ways, and as far beside it as the trees let you. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name and to follow the author on X: a plain link, nothing is checked.
+Three roads (spruce forest, birch wood, high moor), three cars, seven weathers from evening sun to snow. *Drift* sets the car up to go sideways and counts points: hold the gas and the key into the bend, pull the handbrake to throw the tail out anywhere. *Free drive* in the menu is the same road without clock, finish and penalties: both ways, and as far beside it as the trees let you. No rivals on the road, but a board with the best times of the world, and you can watch your run again from outside. The first visit loads about 220 MB; after that the browser has everything. Before the first start the entry form asks for a name and to follow the author on X: a plain link, nothing is checked.
 
 ## What you need
 
@@ -63,6 +63,8 @@ A laptop with two graphics units may give the browser the slow one. If the pictu
 | Handbrake | `Space` | A |
 | Gear up, down | `E` `Q` | bumpers |
 | Back to the road (costs 5 s) | `R` | Y |
+| Engine on, off | `T` | press the left stick |
+| Lamps on, off; flash them | `U`; `Y` | directional pad up; down |
 | Camera | `C` | X |
 | Look back | `V` | B |
 | Look around, zoom | drag with any mouse button, wheel; from outside all the way round the car | right stick |

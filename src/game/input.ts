@@ -3,12 +3,12 @@ import type { DriveInput } from '../types.ts';
 import { newInput } from '../physics/driver.ts';
 import { clamp } from './mat.ts';
 
-export type Action = 'pause' | 'camera' | 'restart' | 'reset' | 'hud' | 'shiftUp' | 'shiftDown' | 'away';
-const KEYS: Record<string, Action> = { Escape: 'pause', KeyP: 'pause', KeyC: 'camera', Enter: 'restart', NumpadEnter: 'restart', KeyR: 'reset', Backspace: 'reset', KeyH: 'hud', ShiftLeft: 'shiftUp', ShiftRight: 'shiftUp', KeyE: 'shiftUp', KeyQ: 'shiftDown', KeyZ: 'shiftDown' };
+export type Action = 'pause' | 'camera' | 'restart' | 'reset' | 'hud' | 'shiftUp' | 'shiftDown' | 'away' | 'engine' | 'lights';
+const KEYS: Record<string, Action> = { Escape: 'pause', KeyP: 'pause', KeyC: 'camera', Enter: 'restart', NumpadEnter: 'restart', KeyR: 'reset', Backspace: 'reset', KeyH: 'hud', ShiftLeft: 'shiftUp', ShiftRight: 'shiftUp', KeyE: 'shiftUp', KeyQ: 'shiftDown', KeyZ: 'shiftDown', KeyT: 'engine', KeyU: 'lights' };
 /** Keys that would do something in the browser: leave the page for its buttons, open the search. (Ctrl is not used at all: with W it closes the tab.) */
 const EAT = new Set(['Tab', 'Slash', 'Quote']);
-/** Standard mapping: left stick steers, RT throttle, LT brake, A handbrake, B look back, X camera, Y back to the road, RB / LB gears, View restart, Menu pause. */
-const PAD: Record<number, Action> = { 5: 'shiftUp', 4: 'shiftDown', 2: 'camera', 3: 'reset', 8: 'restart', 9: 'pause' };
+/** Standard mapping: left stick steers, RT throttle, LT brake, A handbrake, B look back, X camera, Y back to the road, RB / LB gears, View restart, Menu pause; left stick pressed: engine, directions up: lamps, down: flash. */
+const PAD: Record<number, Action> = { 5: 'shiftUp', 4: 'shiftDown', 2: 'camera', 3: 'reset', 8: 'restart', 9: 'pause', 10: 'engine', 12: 'lights' };
 /** The keys for driving */
 const HOLD = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD']), SIDE: Record<string, number> = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
 
@@ -20,6 +20,8 @@ export class Input {
   readonly look = { yaw: 0, pitch: 0, back: false, zoom: 1 };
   /** actions of this frame */
   readonly actions = new Set<Action>();
+  /** the lamps are flashed as long as the key is held */
+  flash = false;
   /** false: keys are left to the menu */
   enabled = true;
   /** keys that are held, the last one pressed at the end; keys that went down since the last picture: a tap between two pictures counts for one */
@@ -48,13 +50,13 @@ export class Input {
   /** Once per frame, before the physics. */
   poll(dt: number) {
     const o = this.drive, L = this.look; this.actions.clear(); for (const a of this.queue) this.actions.add(a); this.queue.length = 0; this.analogSteer = this.analogPedals = false;
-    let steer = this.enabled ? this.side() : 0, gas = this.enabled && this.has('ArrowUp', 'KeyW') ? 1 : 0, brake = this.enabled && this.has('ArrowDown', 'KeyS') ? 1 : 0, hand = this.enabled && this.has('Space') ? 1 : 0, lx = (this.has('KeyL') ? 1 : 0) - (this.has('KeyJ') ? 1 : 0), ly = (this.has('KeyI') ? 1 : 0) - (this.has('KeyK') ? 1 : 0), back = this.has('KeyV', 'KeyB'); this.fresh.clear();
+    let steer = this.enabled ? this.side() : 0, gas = this.enabled && this.has('ArrowUp', 'KeyW') ? 1 : 0, brake = this.enabled && this.has('ArrowDown', 'KeyS') ? 1 : 0, hand = this.enabled && this.has('Space') ? 1 : 0, lx = (this.has('KeyL') ? 1 : 0) - (this.has('KeyJ') ? 1 : 0), ly = (this.has('KeyI') ? 1 : 0) - (this.has('KeyK') ? 1 : 0), back = this.has('KeyV', 'KeyB'), flash = this.enabled && this.has('KeyY'); this.fresh.clear();
     if (this.enabled && typeof navigator !== 'undefined' && navigator.getGamepads) for (const g of navigator.getGamepads()) {
       if (!g || !g.connected) continue; const dead = (x: number, z: number) => Math.abs(x) < z ? 0 : (x - Math.sign(x) * z) / (1 - z), b = (i: number) => g.buttons[i]?.value ?? 0, x = dead(g.axes[0] ?? 0, .06), rt = dead(b(7), .03), lt = dead(b(6), .03);
-      if (Math.abs(x) > Math.abs(steer)) { steer = clamp(x, -1, 1); this.analogSteer = true; } if (b(14) > .5) steer = -1; if (b(15) > .5) steer = 1; if (rt > gas) { gas = rt; this.analogPedals = true; } if (lt > brake) { brake = lt; this.analogPedals = true; } hand = Math.max(hand, b(0)); const rx = dead(g.axes[2] ?? 0, .15), ry = dead(g.axes[3] ?? 0, .15); if ((rx || ry) && g.mapping === 'standard') { lx = rx; ly = -ry; } if (b(1) > .5 || b(11) > .5) back = true;
+      if (Math.abs(x) > Math.abs(steer)) { steer = clamp(x, -1, 1); this.analogSteer = true; } if (b(14) > .5) steer = -1; if (b(15) > .5) steer = 1; if (rt > gas) { gas = rt; this.analogPedals = true; } if (lt > brake) { brake = lt; this.analogPedals = true; } hand = Math.max(hand, b(0)); if (b(13) > .5) flash = true; const rx = dead(g.axes[2] ?? 0, .15), ry = dead(g.axes[3] ?? 0, .15); if ((rx || ry) && g.mapping === 'standard') { lx = rx; ly = -ry; } if (b(1) > .5 || b(11) > .5) back = true;
       for (const k in PAD) { const i = +k, p = b(i) > .5; if (p && !this.pad[i]) this.actions.add(PAD[i]); this.pad[i] = p; }
     }
-    o.steer = steer; o.throttle = gas; o.brake = brake; o.handbrake = hand; o.clutch = 0; o.shiftUp = this.actions.has('shiftUp'); o.shiftDown = this.actions.has('shiftDown'); o.reset = this.actions.has('reset');
+    this.flash = flash; o.steer = steer; o.throttle = gas; o.brake = brake; o.handbrake = hand; o.clutch = 0; o.shiftUp = this.actions.has('shiftUp'); o.shiftDown = this.actions.has('shiftDown'); o.reset = this.actions.has('reset');
     // Looking around: all the way round, with any button of the mouse or with the right stick. While the car drives, the eyes go back to the road a moment after the hand has let go; when it stands, the view stays where it was left.
     const [l, r] = this.reach, all = l === -Infinity, held = this.drag || !!(lx || ly); if (this.mx || this.my) { L.yaw += this.mx * .0050; L.pitch -= this.my * .0034; this.mx = this.my = 0; }
     if (lx || ly) { if (this.moving || !all) { L.yaw += (lx * 1.5 - L.yaw) * (1 - Math.exp(-dt * 7)); L.pitch += (ly * .5 - L.pitch) * (1 - Math.exp(-dt * 7)); } else { L.yaw += lx * 2.6 * dt; L.pitch += ly * 1.2 * dt; } }

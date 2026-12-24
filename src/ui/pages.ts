@@ -69,7 +69,7 @@ export function loadPage(): LoadPage {
 
 // ------------------------------------------------------------------ controls
 const CONTROLS: [group: string, rows: [string, string, string][]][] = [
-  ['Driving', [['Throttle', '↑ / W', 'RT'], ['Brake, reverse', '↓ / S', 'LT'], ['Steer', '← → / A D', 'Left_stick'], ['Handbrake', 'Space', 'A'], ['Gear up, gear down', 'E Q / Shift Z', 'RB LB'], ['Back to the road', 'R', 'Y']]],
+  ['Driving', [['Throttle', '↑ / W', 'RT'], ['Brake, reverse', '↓ / S', 'LT'], ['Steer', '← → / A D', 'Left_stick'], ['Handbrake', 'Space', 'A'], ['Gear up, gear down', 'E Q / Shift Z', 'RB LB'], ['Back to the road', 'R', 'Y'], ['Engine on, off', 'T', 'Left_stick'], ['Lamps on, off', 'U', 'Up'], ['Flash the lamps', 'Y', 'Down']]],
   ['View', [['Camera', 'C', 'X'], ['Look back', 'V', 'B'], ['Look around, zoom', 'Mouse drag, Wheel', 'Right_stick'], ['Instruments on, off', 'H', ''], ['Full screen', 'F', '']]],
   ['Stage', [['Pause', 'Esc / P', 'Menu'], ['Restart, repair', 'Enter', 'View']]]];
 export function controlsPage(): HTMLElement {

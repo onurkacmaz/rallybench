@@ -3,7 +3,7 @@
  * Engine and wheels are five spinning masses. Clutch, differential locks and brakes are friction couplings between them: each one tries to bring a difference of speed to zero, with a limited torque. The step solves all of them together
  * (projected Gauss-Seidel, warm start), so a locked wheel, a spinning axle or a slipping clutch need no special cases and nothing can start to oscillate. */
 import { CAR, DT, type CarParams } from './params.ts';
-import { exp, pow } from './num.ts';
+import { exp, pow, sin } from './num.ts';
 
 const RPM = 30 / Math.PI, clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x, sst = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const UP = { cut: .078, neutral: .014, gear: .034 }, DOWN = { gear: .085, end: .165 };
@@ -13,7 +13,13 @@ export const COAST = { drag: .7, front: .12, lock: .25 };
 /** Handbrake: the driver opens the clutch and keeps the engine at the speed that fits the front wheels, at least at `rpm`, at `gas` with the foot down, so there is power when the clutch bites again. Seconds to open and to bite. */
 export const PULL = { rpm: 3800, gas: 6600, open: .02, bite: .15 };
 
+/** The key: seconds that the starter turns the engine, how fast (rad/s, and how much every compression holds it up), the revs with which it catches, and for how long the driver gives a little gas then. Without a spark the engine comes to a stop by itself: torque that holds it back, N m. */
+export const START = { crank: .85, speed: 27, dip: .16, catch: 92, blip: .42, gas: .20, drag: 26 };
+
 export class Powertrain {
+  /** 0 = off, 1 = runs, 2 = the starter turns it */ state = 1; private turned = 9;
+  /** The key, asked for in every step. Off opens the clutch: the car rolls on. */
+  key(on: boolean) { if (!on) this.state = 0; else if (this.state === 0) { this.state = 2; this.turned = 0; } }
   readonly p: CarParams;
   /** engine speed, rad/s */
   w = 110;
@@ -31,7 +37,7 @@ export class Powertrain {
 
   constructor(p: CarParams = CAR) { this.p = p; for (let g = 1; g <= 6; g++) this.ratio[g] = 8200 / RPM / (p.top[g - 1] / p.tyreR); this.ratio[7] = -8200 / RPM / (p.topReverse / p.tyreR); }
 
-  reset(rpm = 1050, gear = 1) { this.w = rpm / RPM; this.gear = this.target = this.from = gear; this.throttle = this.boost = this.pressure = this.load = this.lastFoot = this.cut = this.pop = this.popLeft = this.popWait = 0; this.turbo = .34; this.shiftTime = 9; this.shiftDir = 0; this.centre = this.grab = 1; this.coast = this.shock = 0; this.limiter = false; this.clutch = 0; this.seed = 1; this.P.fill(0); }
+  reset(rpm = 1050, gear = 1) { this.w = rpm / RPM; this.gear = this.target = this.from = gear; this.throttle = this.boost = this.pressure = this.load = this.lastFoot = this.cut = this.pop = this.popLeft = this.popWait = 0; this.turbo = .34; this.shiftTime = 9; this.shiftDir = 0; this.state = 1; this.turned = 9; this.centre = this.grab = 1; this.coast = this.shock = 0; this.limiter = false; this.clutch = 0; this.seed = 1; this.P.fill(0); }
 
   get rpm() { return this.w * RPM; }
   get shifting() { return this.shiftTime < (this.shiftDir > 0 ? UP.cut : DOWN.end); }
@@ -45,6 +51,11 @@ export class Powertrain {
     if (to > 6 || to < -1 || to === this.target || this.shifting) return false; this.from = this.gear; this.target = to; this.shiftDir = to > this.from ? 1 : -1; this.shiftTime = 0; return true;
   }
 
+  /** Without a spark: runs down, or is turned by the starter until it fires. */
+  private still(w: number, dt: number): number {
+    if (this.state === 0) return Math.max(0, w - (START.drag + this.p.frictionB * w * RPM) / this.p.engineInertia * dt);
+    this.turned += dt; if (this.turned >= START.crank) { this.state = 1; this.turned = 0; return START.catch; } const goal = START.speed * (1 - START.dip * sin(this.turned * 65)); return w + (goal - w) * Math.min(1, dt * 26);
+  }
   private rnd() { this.seed = (this.seed * 48271) % 2147483647; return this.seed / 2147483647; }
 
   /** One step. foot = pedal 0 … 1, pedal = clutch 0 … 1 (pressed), wheel = speeds of the four wheels (rad/s, changed), road = torque of the road on them, brake = torque limits, release = 0 … 1 opens the drive to the rear axle, light = share of the weight that is off the ground. */
@@ -60,6 +71,7 @@ export class Powertrain {
     // ---- throttle: foot, blip on the way down, spark cut on the way up, limiter
     let gas = foot; if (busy && !up && this.target > 0) { const want = this.ratioOf(this.target) * (wheel[0] + wheel[1] + wheel[2] + wheel[3]) * .25; gas = st < DOWN.gear + .02 ? clamp((want * 1.02 - this.w) * .05, 0, 1) : foot; }
     this.shock -= dt; const pulled = (release > .1 || this.shock > 0) && this.gear !== 0; this.grab = pulled ? Math.max(0, this.grab - dt / PULL.open) : Math.min(1, this.grab + dt / PULL.bite); if (this.grab < 1 && this.gear !== 0) { const want = Math.max(Math.abs(G) * Math.abs(wheel[0] + wheel[1]) * .5, (foot > .3 ? PULL.gas : PULL.rpm) / RPM); if (pulled || this.w < want) gas = clamp((want - this.w) * .03, 0, 1); }
+    if (this.state !== 1) { gas = 0; engaged = 0; } else if (this.turned < START.blip) { this.turned += dt; gas = Math.max(gas, START.gas * (1 - this.turned / START.blip)); }
     this.throttle += (gas - this.throttle) * (1 - exp(-dt / (gas > this.throttle ? .035 : .022))); this.cut -= dt; if (rpm > p.limiter) this.cut = .028; this.limiter = this.cut > 0; const spark = this.limiter || (busy && up) ? 0 : 1;
     // a half open throttle lets nearly all the air through that a slow engine can take
     const air = 1 - pow(1 - this.throttle, 3.2 - 2.2 * Math.min(rpm / 8200, 1));
@@ -85,7 +97,7 @@ export class Powertrain {
       let b = brake[0] * dt; o = P[4]; x = clamp(o + w0 / iW, -b, b); P[4] = x; w0 -= (x - o) * iW; b = brake[1] * dt; o = P[5]; x = clamp(o + w1 / iW, -b, b); P[5] = x; w1 -= (x - o) * iW;
       b = brake[2] * dt; o = P[6]; x = clamp(o + w2 / iW, -b, b); P[6] = x; w2 -= (x - o) * iW; b = brake[3] * dt; o = P[7]; x = clamp(o + w3 / iW, -b, b); P[7] = x; w3 -= (x - o) * iW;
     }
-    this.clutchTorque = P[0] / dt; this.w = Math.max(we, 60); wheel[0] = w0; wheel[1] = w1; wheel[2] = w2; wheel[3] = w3;
+    this.clutchTorque = P[0] / dt; this.w = this.state === 1 ? Math.max(we, 60) : this.still(we - T * iE * dt, dt); wheel[0] = w0; wheel[1] = w1; wheel[2] = w2; wheel[3] = w3;
     // ---- unburnt mixture going off in the exhaust: foot off at high revs, spark cut, limiter
     if (this.lastFoot > .5 && foot < .2 && rpm > 4600) { this.popLeft = 1 + Math.floor(this.rnd() * 4); this.popWait = .06 + .1 * this.rnd(); } this.lastFoot += (foot - this.lastFoot) * .05; if (st <= dt * 1.5 && up && this.load > .5) { this.popLeft = Math.max(this.popLeft, this.rnd() < .55 ? 1 : 0); this.popWait = .035; } if (this.limiter && this.popLeft === 0 && this.rnd() < .02) { this.popLeft = 1; this.popWait = .01; }
     if (this.popLeft > 0) { this.popWait -= dt; if (this.popWait <= 0) { this.pop = .35 + .65 * this.rnd(); this.popLeft--; this.popWait = .035 + .16 * this.rnd(); if (foot > .4 && this.popLeft > 0) this.popLeft = 0; } }

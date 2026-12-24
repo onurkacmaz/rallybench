@@ -29,6 +29,8 @@ export class Hud {
   // map
   private free = new Flag(this.el, 'free'); private dip = h('div', 'dip'); private dark = 0;
   private map = h('div', 'map'); private car = h('i', 'car'); private togo = new Txt(); private stage: StageMap | null = null; private pos: Place = { x: 0, y: 0, a: 0 }; private lastS = -1; private done: SVGPathElement | null = null; private doneAt = -1;
+  // drift mode
+  private drift = h('div', 'drift'); private dOn = new Flag(this.drift, 'on'); private dShow = new Flag(this.drift, 'show'); private dLost = new Flag(this.drift, 'lost'); private dRecord = new Flag(this.drift, 'record'); private dPoints = new Txt(); private dFactor = new Txt(); private dAngle = new Txt(); private dWord = new Txt(); private needle = h('i'); private leans = 99; private sum = h('div', 'sum'); private sTotal = new Txt(); private sBest = new Txt(); private sShow = new Flag(this.sum, 'show');
   // alarm, start, replay
   private alarm = h('div', 'alarm'); private aOn = new Flag(this.alarm, 'on'); private aText = new Txt(); private aHelp = new Txt(); private offSince = -1; private backEnd = -1; private more = 0;
   private start = new StartClock(); private keys = h('div', 'startkeys'); private kOn = new Flag(this.keys, 'on'); private open = false; private replay = h('div', 'replay'); private rOn = new Flag(this.replay, 'on'); private rTime = new Txt(); private rRate = new Txt(); private touched = 0;
@@ -41,7 +43,8 @@ export class Hud {
     this.note.append(this.arrow, txt('grade', this.nGrade), h('div', 'words', txt('text', this.nText), txt('next', this.nNext)), h('div', 'ahead', h('span', 'track', this.bar), txt('dist', this.nDist)));
     this.alarm.append(h('div', 'tape'), h('div', 'words', txt('big', this.aText), txt('small', this.aHelp)), h('div', 'tape')); this.map.append(this.car, txt('togo', this.togo));
     const mend = hint('Enter', 'repair', 'View'); mend.classList.add('mend'); this.keys.append(...driveHints(), mend); this.replay.append(h('b', '', 'Replay'), txt('t', this.rTime), hint('← →', 'wind', 'Stick'), hint('Space', 'hold', 'A'), hint('C', 'camera', 'X'), hint('Esc', 'time card', 'Menu'), txt('rate', this.rRate));
-    this.el.append(this.dip, h('div', 'shade'), h('div', 'stage', h('div', 'now', this.time.el, pen), this.split, this.bestLine), this.note, this.map, h('div', 'cluster', rev, gear, h('div', 'v', this.speed.el, txt('unit', this.unit))), this.alarm, this.start.el, this.keys, this.replay);
+    this.drift.append(h('div', 'dial', this.needle, txt('deg', this.dAngle)), h('div', 'pts', txt('n', this.dPoints), txt('x', this.dFactor)), txt('word', this.dWord)); this.sum.append(h('small', '', 'Drift'), txt('total', this.sTotal), txt('top', this.sBest));
+    this.el.append(this.dip, h('div', 'shade'), h('div', 'stage', h('div', 'now', this.time.el, pen), this.split, this.bestLine), this.note, this.map, h('div', 'cluster', rev, gear, h('div', 'v', this.speed.el, txt('unit', this.unit))), this.sum, this.drift, this.alarm, this.start.el, this.keys, this.replay);
   }
 
   setMap(m: StageMap) {
@@ -82,10 +85,17 @@ export class Hud {
       const k = MAP / this.stage.w / 100; this.lastS = at; this.stage.at(at, this.pos); this.car.style.transform = `translate(${(this.pos.x * k).toFixed(4)}rem,${(this.pos.y * k).toFixed(4)}rem)`;
       const d = Math.floor(at / 8); if (d !== this.doneAt) { this.doneAt = d; this.done!.setAttribute('d', this.stage.path(k * 100, this.stage.start, Math.max(this.stage.start, Math.min(this.stage.finish, d * 8)))); }
     }
-    this.togo.set(distance(s.toGo, this.units));
+    this.slides(s.drift, drive); this.togo.set(distance(s.toGo, this.units));
     // alarm
     if (s.offRoad && drive) { if (this.offSince < 0) this.offSince = s.time; } else this.offSince = -1;
-    const lost = this.offSince >= 0 && s.time - this.offSince > 2.5, back = s.time < this.backEnd; this.aOn.set(drive && (s.wrongWay || lost || back || !!tell)); const key = this.pad ? 'Y' : 'R'; if (tell === 'stuck') { this.aText.set('Stuck'); this.aHelp.set(`${key} puts you back on the road`); } else if (tell === 'edge') { this.aText.set('No way through'); this.aHelp.set('The wood is too dense here'); } else if (drive && s.wrongWay) { this.aText.set('Wrong way'); this.aHelp.set(`Turn round, or press ${key} to be put back (+5 s)`); } else if (lost) { this.aText.set('Off the road'); this.aHelp.set(`${key} puts you back (+5 s)`); } else if (back) { this.aText.set('Back on the road'); this.aHelp.set(`+${this.more.toFixed(0)} s`); }
+    const lost = this.offSince >= 0 && s.time - this.offSince > 2.5, back = s.time < this.backEnd; this.aOn.set(drive && (s.wrongWay || lost || back || !!tell || !!s.dead)); const key = this.pad ? 'Y' : 'R'; if (drive && s.dead) { this.aText.set('Engine off'); this.aHelp.set(`${this.pad ? 'Press the left stick' : 'T'} ${this.pad ? 'to start' : 'starts'} it`); } else if (tell === 'stuck') { this.aText.set('Stuck'); this.aHelp.set(`${key} puts you back on the road`); } else if (tell === 'edge') { this.aText.set('No way through'); this.aHelp.set('The wood is too dense here'); } else if (drive && s.wrongWay) { this.aText.set('Wrong way'); this.aHelp.set(`Turn round, or press ${key} to be put back (+5 s)`); } else if (lost) { this.aText.set('Off the road'); this.aHelp.set(`${key} puts you back (+5 s)`); } else if (back) { this.aText.set('Back on the road'); this.aHelp.set(`+${this.more.toFixed(0)} s`); }
+  }
+
+  /** Angle, points and factor while the car slides; what came of it for a moment afterwards; the sum at the top left, where the clock is otherwise. */
+  private slides(d: HudState['drift'], drive: boolean) {
+    this.sShow.set(!!d); const after = !!d && !d.on && d.ago < 2.4; this.dShow.set(!!d && drive && (d.on || after)); if (!d) return; this.sTotal.set(d.total.toLocaleString('en')); this.sBest.set(d.best ? `Best ${d.best.toLocaleString('en')}` : '');
+    this.dOn.set(d.on); this.dLost.set(after && !!d.lost); this.dRecord.set(after && d.record); if (d.on) { this.dPoints.set(Math.round(d.points).toLocaleString('en')); this.dFactor.set(d.factor > 1 ? `×${d.factor.toFixed(1)}` : ''); this.dAngle.set(`${Math.abs(Math.round(d.angle))}°`); this.dWord.set(''); const a = Math.round(Math.max(-80, Math.min(80, d.angle))); if (a !== this.leans) { this.leans = a; this.needle.style.transform = `rotate(${a}deg)`; } }
+    else if (after) { this.dPoints.set(d.lost ? '' : `+${d.last.toLocaleString('en')}`); this.dFactor.set(''); this.dAngle.set(''); this.dWord.set(d.lost === 'hit' ? 'Contact, drift lost' : d.lost === 'spin' ? 'Spin, drift lost' : d.lost === 'off' ? 'Off the road, drift lost' : d.record ? 'Your best drift' : ''); }
   }
 
   private corner(q: HudState['note']) {

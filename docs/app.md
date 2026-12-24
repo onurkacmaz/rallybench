@@ -53,7 +53,7 @@ Time of a picture = `fixed + output · size² + world · (size · scale)²`. `si
 | `auto=1` | the computer drives, starts at once (with `s=` from there) |
 | `place=vidda` | `trollvei birk vidda` ([places.md](places.md)) |
 | `weather=snow` | `film sunny grey storm fog night snow` ([weather.md](weather.md)) |
-| `free=1` | the free drive begins at once (with `s=` from there) |
+| `free=1`, `drift=1` | the free drive or the [drift mode](drift.md) begins at once (with `s=` from there) |
 | `keys=ArrowUp:0-9,KeyC:4` | scripted keys, seconds after the start |
 | `out=215&dist=6&up=1.6` | camera around the car: degrees, distance, height |
 | `w= h= scale= quality=` | fixed size, fixed scale, `low medium high ultra` |

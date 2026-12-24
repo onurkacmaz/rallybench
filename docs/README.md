@@ -14,6 +14,7 @@
 | [car_inside.md](car_inside.md) | Cabin, driver, steering wheel: how the film's scene became shapes, materials and light of the game |
 | [car_outside.md](car_outside.md), [outside.md](outside.md), [fx.md](fx.md) | The car from outside: its shape and materials; shade, lamps, tracks, cameras; spray, mud, smoke |
 | [cars.md](cars.md) | The three cars, what they share, how to make another one |
+| [drift.md](drift.md) | The drift mode: driving, physics, points |
 | [places.md](places.md) | The three roads, and how another one is made |
 | [weather.md](weather.md) | The seven weathers: picture, grip, tables of times |
 | [film.md](film.md) | The last step of every picture: lens, exposure, halation, film curve, grain, motion blur of the cabin |

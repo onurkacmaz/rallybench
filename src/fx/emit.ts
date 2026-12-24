@@ -90,9 +90,9 @@ export class Emitter {
     if (deep > 0) put(KIND.skin, (rear ? .6 : 1) * q * deep * AMOUNT.skinMist, (rear ? 900 : 1600) * Math.min(q * 1.3, 1) * Math.min(deep, 1));
     if (deep > .12 && !rear) put(KIND.front, q * deep * AMOUNT.frontMist, 300 * Math.min(q * 1.3, 1) * Math.min(deep, 1));
     const fine = 3.9 * q * (rear ? 1.25 : .75) * ((1 + 2.2 * clamp(h / .025, 0, 1.3)) * wet + 1.7 * this.powder); this.haze += fine * AMOUNT.veil; put(KIND.mist, fine * AMOUNT.mist, 1300 * Math.min(q * 1.3, 1) * (1 + .5 * Math.min(deep, 1)));
-    // a wheel that slides ploughs the water sideways, rubs steam out of the road and throws the tread back
+    // a wheel that slides ploughs the water sideways, rubs steam out of a wet road or smoke out of a dry one, and throws the tread back
     const across = clamp((slipQ - 1.2) / 9), rub = clamp((slide - 1.5) / 13, 0, 1.3); if (across > 0) put(KIND.plough, 1.5 * across * wet * AMOUNT.plough, 5200 * across * wet, { water: Math.min(slipQ, 16) });
-    if (rub > 0 && soft < .8) { const sx = g(3) * v - g(13) * U, sy = g(4) * v - g(14) * U, l = Math.hypot(sx, sy) || 1; put(KIND.steam, 2.6 * rub * (1 - soft) * AMOUNT.steam, 420 * Math.min(rub, 1), { fx: sx / l, fy: sy / l, spin: .30 * Math.min(l, 18), hx: g(3), hy: g(4), v: v * .38 }); }
+    if (rub > 0 && soft < .8) { const sx = g(3) * v - g(13) * U, sy = g(4) * v - g(14) * U, l = Math.hypot(sx, sy) || 1; const smoke = 1 + 2.4 * (1 - clamp(this.film * 2 + this.powder)); put(KIND.steam, 2.6 * rub * (1 - soft) * AMOUNT.steam * smoke, 420 * Math.min(rub, 1) * Math.min(smoke, 2.2), { fx: sx / l, fy: sy / l, spin: .30 * Math.min(l, 18), hx: g(3), hy: g(4), v: v * .38 }); }
     // dirt that sticks to the tread, much more of it beside the road and when the wheel spins or slides
     const src = clamp(dirt + soft * 1.2) + .05 * wet; put(KIND.mud, .01, 900 * src * Math.min(1.4, .25 + speed / 26 + slide / 9) * (.55 + .9 * hash(k >> 4, w) / 4294967296)); if (soft > .25) put(KIND.leaf, .01, 26 * soft * Math.min(1, speed / 14));
   }

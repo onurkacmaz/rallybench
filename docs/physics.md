@@ -14,6 +14,8 @@ sound(game.car, game.events); ui.update(game.hud, game.playRate);
 
 `start()` (countdown from 5), `restart()` (from 3), `demo(s)` (the computer drives), `replay()`, `endReplay()`, `pause()`, `resume()`, `reset()`, `toMenu()`. `game.broken[i]` = 1: thing i of `track.solids` lies on the ground. `game.counts = false`: nothing is read from the browser or stored there (tests); `result.driver` says who drove, a run of the computer never becomes a best time.
 
+**Engine on and off** (key T, `DriverMode.off`, `Powertrain.key()`): without a spark the engine runs down in a second, the clutch is open and the car rolls on. The starter turns it with 260 rpm for .85 s, then it catches with a little gas. The switch is a flag in the record of a run, so a run in which somebody stopped the engine is still checked to the same time. Being put back on the road starts it again. Lamps (U) and flash (Y) are only seen; the state of the car carries them for the replay.
+
 **Free drive** (`roam(s)`, `game.free`): the same car on the same road, without countdown, clock, finish, penalties, ghost, tape and record. `rules()` is left out, `roaming()` stands in its place:
 * The road has no end: 118 m behind the finish the car comes in 118 m in front of the start, with the same speed, and the other way round (`round()`); the picture gets dark for a moment (`hud.dip`). The world is solid for 24 m on both sides. Beyond that, or after 2.5 s on its roof, the car is put back on the road, in the way in which it was going. Whoever is stuck only hears of it (`hud.tell`) and presses R.
 * `restart()` (Enter) repairs: the car is whole and stands on the road beside the place, posts and signs stand up again.

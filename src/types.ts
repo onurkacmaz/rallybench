@@ -3,6 +3,7 @@
 import type { CarId } from './cars.ts';
 import type { WeatherId } from './weather.ts';
 import type { PlaceId } from './places.ts';
+import type { DriftNow } from './game/drift_score.ts';
 
 /** What the driver does. Pedals 0…1. */
 export interface DriveInput {
@@ -58,6 +59,10 @@ export interface CarState {
   /** −1 reverse, 0 neutral, 1 … 6 */
   gear: number;
   rpm: number;
+  /** 0 = the engine is off, 1 = it runs, 2 = the starter turns it */
+  engine: number;
+  /** head lamps and pod, tail lamps: 0 = off, 1 = on, more = flashed */
+  lamps: number; tails: number;
   /** 0 … 1 */
   boost: number;
   limiter: boolean;
@@ -69,7 +74,7 @@ export interface CarState {
   shifter: number;
 }
 
-export type CarEventType = 'shiftUp' | 'shiftDown' | 'splash' | 'bang' | 'land' | 'hit' | 'scrape' | 'backfire' | 'liftOff'
+export type CarEventType = 'engineOn' | 'engineOff' | 'shiftUp' | 'shiftDown' | 'splash' | 'bang' | 'land' | 'hit' | 'scrape' | 'backfire' | 'liftOff'
   /** the damage (src/damage): metal gives way, glass breaks, a part gets loose or comes off */ | 'crunch' | 'shatter' | 'torn';
 export interface CarEvent {
   type: CarEventType; t: number; /** 0 … 1 */ strength: number; /** −1 left … +1 right */ side: number; /** wheel index or −1 */ wheel: number;
@@ -157,6 +162,10 @@ export interface HudState {
   free?: boolean;
   /** only in the free drive: 'stuck' = the wheels turn and the car stays, 'edge' = it was just put back from deep in the wood beside the road */
   tell?: 'stuck' | 'edge' | null;
+  /** only in the drift mode */
+  drift?: DriftNow | null;
+  /** the engine is off, and somebody steps on the gas */
+  dead?: boolean;
   /** only in the free drive: how dark the picture is while the car goes over from one end of the road to the other, 0 … 1 */
   dip?: number;
   result: RunResult | null;

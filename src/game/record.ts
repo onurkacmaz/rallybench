@@ -30,7 +30,7 @@ export interface Change { after: number; steer: number; gas: number; brake: numb
 
 /** The person's input as it goes into the physics and into the record: rounded in the same way. */
 export function round(i: DriveInput, m: DriverMode) { i.steer = Math.round(i.steer * 127) / 127; i.throttle = Math.round(i.throttle * 255) / 255; i.brake = Math.round(i.brake * 255) / 255; i.handbrake = Math.round(i.handbrake * 255) / 255; m.help = Math.round(m.help * 100) / 100; }
-const flagsOf = (m: DriverMode) => (m.gearbox === 'manual' ? 1 : 0) | (m.analogSteer ? 2 : 0) | (m.analogPedals ? 4 : 0);
+const flagsOf = (m: DriverMode) => (m.gearbox === 'manual' ? 1 : 0) | (m.analogSteer ? 2 : 0) | (m.analogPedals ? 4 : 0) | (m.off ? 8 : 0);
 
 /** Writes while somebody drives. */
 export class Recorder {
@@ -62,11 +62,11 @@ export interface Recorded { physics: number; countdown: number; mode: DriverMode
 export function read(text: unknown): Recorded | null {
   if (typeof text !== 'string' || text.length < 8 || text.length > LONGEST || !/^[\w-]+$/.test(text)) return null; let t: string; try { t = atob(text.replace(/-/g, '+').replace(/_/g, '/')); } catch { return null; }
   let i = 0, bad = false; const byte = () => { if (i >= t.length) { bad = true; return 0; } return t.charCodeAt(i++); }, count = () => { let x = 0, k = 1; for (let q = 0; q < 4; q++) { const b = byte(); x += (b & 127) * k; if (b < 128) return x; k *= 128; } bad = true; return 0; };
-  const mode = (help: number, f: number): DriverMode => ({ help: help / 100, gearbox: f & 1 ? 'manual' : 'auto', analogSteer: !!(f & 2), analogPedals: !!(f & 4) });
-  if (byte() !== FORMAT) return null; const physics = byte() + 256 * byte(), countdown = count(); let help = byte(), flags = byte(), steer = 0, gas = 0, brake = 0, hand = 0, steps = 0; if (help > 100 || flags > 7) return null; const first = mode(help, flags), changes: Change[] = [];
+  const mode = (help: number, f: number): DriverMode => ({ help: help / 100, gearbox: f & 1 ? 'manual' : 'auto', analogSteer: !!(f & 2), analogPedals: !!(f & 4), off: !!(f & 8) });
+  if (byte() !== FORMAT) return null; const physics = byte() + 256 * byte(), countdown = count(); let help = byte(), flags = byte(), steer = 0, gas = 0, brake = 0, hand = 0, steps = 0; if (help > 100 || flags > 15) return null; const first = mode(help, flags), changes: Change[] = [];
   while (!bad) {
     const after = count(), m = byte(); steps += after; if (bad || steps > MOST) return null; if (m === 0) return i === t.length ? { physics, countdown, mode: first, changes: [...changes, { after, steer, gas, brake, hand, up: false, down: false, back: false, help, flags }], steps } : null;
-    if (m & STEER) { steer = byte(); if (steer > 127) steer -= 256; if (steer < -127) return null; } if (m & GAS) gas = byte(); if (m & BRAKE) brake = byte(); if (m & HAND) hand = byte(); if (m & MODE) { help = byte(); flags = byte(); if (help > 100 || flags > 7) return null; }
+    if (m & STEER) { steer = byte(); if (steer > 127) steer -= 256; if (steer < -127) return null; } if (m & GAS) gas = byte(); if (m & BRAKE) brake = byte(); if (m & HAND) hand = byte(); if (m & MODE) { help = byte(); flags = byte(); if (help > 100 || flags > 15) return null; }
     changes.push({ after, steer, gas, brake, hand, up: !!(m & UP), down: !!(m & DOWN), back: !!(m & BACK), help, flags });
   } return null;
 }

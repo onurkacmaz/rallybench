@@ -48,7 +48,7 @@ export class Car {
   /** place on the stage and the centre line there */
   s = 0; d = 0; readonly road: CentrePoint = centrePoint();
   t = 0; steerNow = 0; /** the steering wheel as one sees it */ readonly rim = new Rim(); private inp: Controls = newControls();
-  events: CarEvent[] = [];
+  events: CarEvent[] = []; private engine = 1;
   /** seconds in the air; seconds since the last hit; hardest hit and scrape of the last step in m/s and the side of it */
   air = 0; sinceHit = 9; hit = 0; hitSide = 0; hitSolid = -1; scrape = 0; scrapeSolid = -1; /** change of speed by the contacts of this step, car space, m/s */ readonly jolt = new Float64Array(3);
   // ---- work space
@@ -142,7 +142,7 @@ export class Car {
     if (uz < .82 && uz > -.35) { const k = sst(.82, .62, uz) * sst(-.35, -.10, uz); My -= k * ((rz0 < 0 ? 1 : -1) * RIGHT * p.bodyMass * G + 700 * rot[1]); }
 
     // ---- clutch, gears, differentials, brakes; the wheels push back on the body when they speed up or are stopped (nose up or down in the air)
-    const v4 = this.spinV, before = v4[0] + v4[1] + v4[2] + v4[3]; this.drive.step(c.throttle, c.clutch, v4, this.roadT, this.brakeT, c.handbrake, clamp(1 - sumLoad / 5000, 0, 1)); Mx += p.wheelInertia * (v4[0] + v4[1] + v4[2] + v4[3] - before) / DT;
+    const v4 = this.spinV, before = v4[0] + v4[1] + v4[2] + v4[3]; { const E = this.drive.state; if (E !== this.engine) { if (E === 2) this.emit('engineOn', 1); else if (E === 0) this.emit('engineOff', 1); this.engine = E; } } this.drive.step(c.throttle, c.clutch, v4, this.roadT, this.brakeT, c.handbrake, clamp(1 - sumLoad / 5000, 0, 1)); Mx += p.wheelInertia * (v4[0] + v4[1] + v4[2] + v4[3] - before) / DT;
     if (this.drive.pop > 0) { this.emit('backfire', this.drive.pop); this.drive.pop = 0; }
 
     // ---- accelerations of the body
@@ -174,7 +174,7 @@ export class Car {
   /** Fill the shared state. */
   write(o: CarState) {
     const p = this.p, R = this.R, D = this.drive, c = this.inp, cy = -p.cgY, cz = -p.cgZ; o.t = this.t; o.s = this.s; o.d = this.d; o.x = this.pos[0] + R[3] * cy + R[6] * cz; o.y = this.pos[1] + R[4] * cy + R[7] * cz; o.z = this.pos[2] + R[5] * cy + R[8] * cz; o.yaw = this.yaw; o.pitch = this.pitch; o.roll = this.roll; o.vx = this.vel[0]; o.vy = this.vel[1]; o.vz = this.vel[2];
-    o.yawRate = -this.rot[2]; o.pitchRate = this.rot[0]; o.rollRate = this.rot[1]; o.speed = this.speed; o.ax = this.acc[1]; o.ay = this.acc[0]; o.az = this.acc[2]; o.steerWheel = this.rim.x; o.throttle = D.throttle; o.brake = c.brake; o.handbrake = c.handbrake; o.clutch = D.clutch; o.gear = D.gear; o.rpm = D.rpm; o.boost = D.boost; o.limiter = D.limiter; o.shifting = D.shifting;
+    o.yawRate = -this.rot[2]; o.pitchRate = this.rot[0]; o.rollRate = this.rot[1]; o.speed = this.speed; o.ax = this.acc[1]; o.ay = this.acc[0]; o.az = this.acc[2]; o.steerWheel = this.rim.x; o.throttle = D.throttle; o.brake = c.brake; o.handbrake = c.handbrake; o.clutch = D.clutch; o.gear = D.gear; o.rpm = D.rpm; o.engine = D.state; o.boost = D.boost; o.limiter = D.limiter; o.shifting = D.shifting;
     { const u = (D.shiftTime - (D.shiftDir > 0 ? .045 : .075)) / .045; o.shifter = D.shiftDir * .131 * exp(-u * u) + .0011 * clamp(this.acc[2], -9, 9); }
     for (let i = 0; i < 4; i++) { const w = o.wheels[i]; w.spin = this.spin[i]; w.spinVel = this.spinV[i]; w.steer = this.steer[i]; w.heave = this.heave[i]; w.x = this.cx[i]; w.y = this.cy[i]; w.z = this.cz[i]; w.contact = this.load[i] > 0; w.load = this.load[i]; w.slipLong = this.slipX[i]; w.slipLat = this.slipY[i]; w.water = this.water[i]; w.dirt = this.dirt[i]; w.soft = this.soft[i]; }
   }

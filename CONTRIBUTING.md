@@ -14,6 +14,8 @@ node test/track.test.ts              # the road against the numbers of the film
 node test/free.test.ts               # the free drive, and that the stage knows nothing of it
 node test/weather.test.ts            # every weather: grip, numbers, a drive
 node test/places.test.ts             # the other roads
+node test/drift.test.ts              # the drift mode
+node test/engine.test.ts             # engine on and off, lamps, flash
 node test/hood.test.ts               # the view at the eyes of the driver
 node test/scores.test.ts             # the board of times: names, rules, server
 node tools/shot.mjs "/?film=150" shots/a.png        # a picture from an installed Chrome without a window
