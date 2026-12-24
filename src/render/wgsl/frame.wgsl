@@ -40,7 +40,7 @@ struct View {
 @group(0) @binding(3) var linearRepeat: sampler;
 @group(0) @binding(4) var shadowCompare: sampler_comparison;
 @group(0) @binding(5) var blueNoise: texture_2d<f32>;
-@group(0) @binding(16) var strips: texture_2d<f32>;                        // only on a map (src/world/map.ts): which stretch of the old road lies in every cell of 9.6 m, see strip_at() in ambient.wgsl; one texel = there is no map
+@group(0) @binding(16) var mapStrips: texture_2d<f32>;                        // only on a map (src/world/map.ts): which stretch of the old road lies in every cell of 9.6 m, see strip_at() in ambient.wgsl; one texel = there is no map
 
 fn sat(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn sq(x: f32) -> f32 { return x * x; }

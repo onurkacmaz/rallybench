@@ -41,7 +41,7 @@ fn shot_tone(k: f32) -> f32 { return exp2(-.585 * k * evening()); }
 /** All light is baked for the old road of 1604 m. On a map every cell of 9.6 m takes it from the stretch that lies there: a = its s and d, ta = how far the new road is turned against it (rad, clockwise). In a cell where two stretches meet b fades out, w = how much of it is left. */
 struct Strip { a: vec2f, ta: f32, b: vec2f, tb: f32, w: f32 }
 fn strip_at(sd: vec2f) -> Strip {
-  let k = max(sd.x / 9.6, 0); let c = u32(k); let u = k - f32(c); let at = vec2u(c & 1023u, (c >> 10u) * 2u); let p = textureLoad(strips, at, 0); let q = textureLoad(strips, at + vec2u(0, 1), 0);
+  let k = max(sd.x / 9.6, 0); let c = u32(k); let u = k - f32(c); let at = vec2u(c & 1023u, (c >> 10u) * 2u); let p = textureLoad(mapStrips, at, 0); let q = textureLoad(mapStrips, at + vec2u(0, 1), 0);
   var o: Strip; o.a = vec2f(p.x + u * 9.6 * p.y, sd.y * p.y); o.ta = mix(p.z, p.w, u); o.b = o.a; o.tb = o.ta; o.w = 0; if (q.y != 0) { o.b = vec2f(q.x + u * 9.6 * q.y, sd.y * q.y); o.tb = mix(q.z, q.w, u); o.w = 1 - u * u * (3 - 2 * u); } return o;
 }
 /** Six sides of a stretch that is turned clockwise by t. */
