@@ -11,8 +11,8 @@ import { day, entries, type Entry } from './results';
 import { hint, type Nav } from './widgets';
 
 /** A line of the sheet, in seconds and metres per second. */
-interface Line { place: number; name: string; time: number; splits: number[]; pen: number; top: number; gear: string; help?: number; date: number; mine: boolean; ok: boolean }
-const ROWS = 10, COLUMNS = ['', 'Driver', 'Time', 'Behind', 'Gearbox', 'Steering help', 'Date'];
+interface Line { place: number; name: string; time: number; splits: number[]; pen: number; top: number; gear: string; date: number; mine: boolean; ok: boolean }
+const ROWS = 10, COLUMNS = ['', 'Driver', 'Time', 'Behind', 'Gearbox', 'Date'];
 /** 5310 → "5,310" */
 export const count = (n: number) => n.toLocaleString('en-GB');
 
@@ -37,12 +37,12 @@ export class TimesPage {
     if (n === 'left' || n === 'right') { if (this.world !== (n === 'left')) this.show(n === 'left'); } else if (n === 'up') this.choose(this.at - 1, true); else if (n === 'down') this.choose(this.at + 1, true); else this.o.close(); return true;
   }
 
-  private fromWorld(b: Board): Line[] { const tag = this.o.scores.tag(this.o.driver.id, this.o.driver.name); return b.top.map((l, i) => ({ place: i + 1, name: l.name, time: l.time / 1000, splits: l.splits.map(t => t / 1000), pen: l.pen, top: l.top, gear: l.gear, help: l.help, date: l.day * 864e5, mine: l.tag === tag, ok: l.ok })); }
-  private fromHere(): Line[] { const m = this.o.mark; return entries(this.o.car).map((e, i) => ({ place: i + 1, name: e.name ?? '', time: e.time, splits: e.splits, pen: e.penalties, top: e.topSpeed, gear: e.gearbox, help: e.help === undefined ? undefined : Math.round(e.help * 100), date: e.date, mine: !!m && e.date === m.date, ok: false })); }
+  private fromWorld(b: Board): Line[] { const tag = this.o.scores.tag(this.o.driver.id, this.o.driver.name); return b.top.map((l, i) => ({ place: i + 1, name: l.name, time: l.time / 1000, splits: l.splits.map(t => t / 1000), pen: l.pen, top: l.top, gear: l.gear, date: l.day * 864e5, mine: l.tag === tag, ok: l.ok })); }
+  private fromHere(): Line[] { const m = this.o.mark; return entries(this.o.car).map((e, i) => ({ place: i + 1, name: e.name ?? '', time: e.time, splits: e.splits, pen: e.penalties, top: e.topSpeed, gear: e.gearbox, date: e.date, mine: !!m && e.date === m.date, ok: false })); }
 
   private show(world: boolean) {
     this.world = world; this.tabs.forEach((t, i) => t.classList.toggle('on', world === !i)); const b = this.board, d = this.o.driver, m = this.o.map; this.lines = world ? b ? this.fromWorld(b) : [] : this.fromHere(); const best = this.lines[0]?.time ?? 0;
-    const line = (l: Line | null, place: string, cls = '') => h('div', 'line ' + cls + (l?.mine ? ' mark' : ''), h('span', '', place), h('span', 'driver', l ? h('bdi', '', l.name) : null), ...(l ? [h('span', '', h('b', 'inked', clock(l.time, 2, true))), h('span', '', l.time > best ? delta(l.time - best) : ''), h('span', '', l.gear === 'manual' ? 'Manual' : 'Automatic'), h('span', '', l.help === undefined ? '' : l.help ? l.help + ' %' : 'Off'), h('span', '', day(l.date))] : COLUMNS.slice(2).map(() => h('span'))));
+    const line = (l: Line | null, place: string, cls = '') => h('div', 'line ' + cls + (l?.mine ? ' mark' : ''), h('span', '', place), h('span', 'driver', l ? h('bdi', '', l.name) : null), ...(l ? [h('span', '', h('b', 'inked', clock(l.time, 2, true))), h('span', '', l.time > best ? delta(l.time - best) : ''), h('span', '', l.gear === 'manual' ? 'Manual' : 'Automatic'), h('span', '', day(l.date))] : COLUMNS.slice(2).map(() => h('span'))));
     this.rows = this.lines.map((l, i) => { const e = line(l, String(l.place)); (e.querySelector('.inked') as HTMLElement).style.setProperty('--n', String(i % 17)); e.addEventListener('pointermove', () => { if (this.at !== i) this.choose(i); }); return e; }); const blank = Array.from({ length: Math.max(0, ROWS + +!world - this.rows.length) }, (_, i) => line(null, this.rows.length + i < ROWS ? String(this.rows.length + i + 1) : '')); this.list.replaceChildren(...this.rows, ...blank); this.list.scrollTop = 0;
     // the own place stands below the table, also when it is far down or nowhere
     if (world) {
@@ -53,7 +53,7 @@ export class TimesPage {
     const i = this.lines.findIndex(l => l.mine); this.choose(Math.max(0, i), true); if (i > 0) { this.list.scrollTop = this.rows[Math.max(0, i - 4)].offsetTop - this.list.offsetTop; this.scrolled(); }
   }
   /** What this computer knows about the own best run. */
-  private here(time: number): Line { const d = this.o.driver, e = entries(this.o.car).find(e => e.name === d.name && Math.abs(e.time - time) < .002); return { place: 0, name: d.name, time, splits: e?.splits ?? [], pen: e?.penalties ?? 0, top: e?.topSpeed ?? 0, gear: e?.gearbox ?? 'auto', help: e?.help === undefined ? undefined : Math.round(e.help * 100), date: e?.date ?? Date.now(), mine: true, ok: false }; }
+  private here(time: number): Line { const d = this.o.driver, e = entries(this.o.car).find(e => e.name === d.name && Math.abs(e.time - time) < .002); return { place: 0, name: d.name, time, splits: e?.splits ?? [], pen: e?.penalties ?? 0, top: e?.topSpeed ?? 0, gear: e?.gearbox ?? 'auto', date: e?.date ?? Date.now(), mine: true, ok: false }; }
 
   /** A mark in the margin shows which part of the table is seen; the own line below the table is only needed while the one in the table is out of sight. */
   private scrolled() { const L = this.list, all = L.scrollHeight, seen = L.clientHeight; this.rail.style.display = all > seen + 2 ? '' : 'none'; this.rail.style.top = L.offsetTop + L.scrollTop / all * seen + 'px'; this.rail.style.height = seen / all * seen + 'px';

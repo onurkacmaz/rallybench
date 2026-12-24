@@ -4,8 +4,8 @@ import type { RunResult } from '../types';
 import { AUTHOR } from './author';
 import { clock, delta, speed, type Units } from './format';
 
-/** name, help: missing in lists of the first version */
-export interface Entry { time: number; splits: number[]; penalties: number; topSpeed: number; gearbox: 'auto' | 'manual'; date: number; name?: string; help?: number }
+/** name: missing in lists of the first version */
+export interface Entry { time: number; splits: number[]; penalties: number; topSpeed: number; gearbox: 'auto' | 'manual'; date: number; name?: string }
 const KEY = 'trollvei84.times', MAX = 10;
 
 /** Every car has a list of its own; that of the first car keeps its old place. */

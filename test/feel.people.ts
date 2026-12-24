@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from '../src/types.ts';
 import { centrePoint } from '../src/world/track.ts';
 import * as P from '../src/physics/params.ts';
 
-/** Other numbers for one test: "p.tarmac.mu:1.05,h.rate:3", p = CAR, h = HANDS of params.ts. */
+/** Other numbers for one test: "p.tarmac.mu:1.05,h.turn:.4", p = CAR, h = HANDS of params.ts. */
 export function change(text = '') {
   for (const q of text.split(',').filter(Boolean)) { const [path, v] = q.split(':'), k = path.split('.'); let o: any = { p: P.CAR, h: P.HANDS }; while (k.length > 1 && o) o = o[k.shift()!]; if (!o || !(k[0] in o)) throw new Error('no such number: ' + path); o[k[0]] = +v; }
 }
@@ -138,11 +138,11 @@ export class Person {
 export interface Run {
   level: string; seed: number; done: boolean; time: number; resets: number; hits: number; hard: number; off: number; spins: number; free: number; stuck: number; stuckAt: number; stuckD: number; lock: number; scrub: number; flips: number; caught: number; lost: number; slide: number; top: number; frights: number; where: string[]; me: Record<string, number>;
 }
-export interface Setup { help?: number; fps?: number; /** pictures of uneven length, share */ jitter?: number; gearbox?: 'auto' | 'manual'; camera?: string; limit?: number; watch?: (p: Person, g: Game, t: number) => void }
+export interface Setup { fps?: number; /** pictures of uneven length, share */ jitter?: number; gearbox?: 'auto' | 'manual'; camera?: string; limit?: number; watch?: (p: Person, g: Game, t: number) => void }
 
 /** One person plays the stage once. */
 export function play(track: any, road: Road, L: Level, seed: number, o: Setup = {}): Run {
-  const g = new Game(track, null, { ...DEFAULT_SETTINGS, steeringHelp: o.help ?? DEFAULT_SETTINGS.steeringHelp, gearbox: o.gearbox ?? 'auto' }), K = new Keyboard(), p = new Person(g, road, L, seed, K), rnd = random(seed + 991), r: Run = { level: L.name, seed, done: false, time: 0, resets: 0, hits: 0, hard: 0, off: 0, spins: 0, free: 0, stuck: 0, stuckAt: 0, stuckD: 0, lock: 0, scrub: 0, flips: 0, caught: 0, lost: 0, slide: 0, top: 0, frights: 0, where: [], me: p.me }; g.input.attach(K.door as any, null); g.start();
+  const g = new Game(track, null, { ...DEFAULT_SETTINGS, gearbox: o.gearbox ?? 'auto' }), K = new Keyboard(), p = new Person(g, road, L, seed, K), rnd = random(seed + 991), r: Run = { level: L.name, seed, done: false, time: 0, resets: 0, hits: 0, hard: 0, off: 0, spins: 0, free: 0, stuck: 0, stuckAt: 0, stuckD: 0, lock: 0, scrub: 0, flips: 0, caught: 0, lost: 0, slide: 0, top: 0, frights: 0, where: [], me: p.me }; g.input.attach(K.door as any, null); g.start();
   const base = 1 / (o.fps ?? 60), B = g.body, limit = o.limit ?? 180; let t = 0, lastHit = -9, lastDir = 0, spin = false, sliding = 0, slideMax = 0, slideT = 0, pen = 0, driven = 0, fastT = 0, mistake = 9, moved: number[][] = [], prevS = B.s;
   while (t < limit + 6) {
     const dt = o.jitter ? base * (1 + o.jitter * (rnd() * 2 - 1)) * (rnd() < .01 ? 3 : 1) : base; p.look(dt); g.update(dt); t += dt; if (g.hud.phase === 'finish') { r.done = true; break; } if (g.hud.phase !== 'drive') continue; o.watch?.(p, g, t);

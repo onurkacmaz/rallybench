@@ -47,9 +47,9 @@ export class Scores {
     const answer: Promise<Board | null> = (async () => { if (before) await before; const b = await this.flush(board) ?? await this.from.get(board); if (b && board === this.board) this.keep(b); return b; })().finally(() => { if (this.asking?.answer === answer) this.asking = null; }); this.asking = { board, answer }; return answer;
   }
   /** A run has come to the finish. Only the best one of every name is sent. The table comes back as soon as it is there, null = not reachable. */
-  async send(r: RunResult, id: string, name: string, gear: 'auto' | 'manual', help: number): Promise<Board | null> {
+  async send(r: RunResult, id: string, name: string, gear: 'auto' | 'manual'): Promise<Board | null> {
     if (!r.record || r.splits.length !== 3) return this.load(); const board = boardOf(r.record); this.use(board);
-    const run: Post = { board, id, name, time: cut(r.time), splits: r.splits.map(cut), pen: Math.round(r.penalties), top: r.topSpeed, gear, help: Math.round(help * 100), record: r.record };
+    const run: Post = { board, id, name, time: cut(r.time), splits: r.splits.map(cut), pen: Math.round(r.penalties), top: r.topSpeed, gear, help: 0, record: r.record };
     const put = () => { const m = read(), old = Math.min(m.best[board + ' ' + name] ?? Infinity, ...m.wait.filter(w => w.board === board && w.name === name).map(w => w.time)); if (run.time >= old) return false; m.wait = [...m.wait.filter(w => w.board === board && w.name !== name), run].slice(-3); write(m); this.at = -1e9; return true; };
     put(); const b = await this.load(); return b && this.lost(b, id, name) && put() ? this.load() : b;
   }

@@ -1,35 +1,27 @@
 # Sliding on purpose, and the drift mode
 
-Menu entry *Drift*, or `/?drift=1` (with `&s=300` from that place). It is a free drive with another car set-up and points. The slide itself (`src/physics/drift.ts`) works in every drive:
+Nobody helps. The player throws the tail out, and he alone steers against it: a key turns the wheel to its own side and nowhere else ([physics.md](physics.md#hands-and-feet)). There was a helper once that turned the front wheels against every slide by itself and held the angle; it felt as if somebody else had his hands on the wheel, and it is gone.
 
-| | how it begins |
-|---|---|
-| drift mode | a key and the gas, at once, at any speed |
-| free drive | handbrake (`Space` or `X`) and a key; or full throttle and a full key until the tail steps out |
-| against the clock | handbrake and a key. Without it a stage is driven with the hands of `driver.ts` alone, bit by bit |
+Menu entry *Drift*, or `/?drift=1` (with `&s=300` from that place): a free drive with another car set-up and points.
 
 ## Driving
 
-* **Key and gas** ask for an angle: 46° at once, 57° when the key is held on, 66° with the handbrake (15 % less outside of the drift mode). The front wheels turn against the slide by themselves. **The road has no say in the angle.**
-* **No key, but the gas**: the angle stays for .3 s and comes back slowly, about two seconds from 50° to straight. So short taps hold a slide. **Foot off the gas**: the car grips again within a second. **The other key** throws it over in .7 s.
-* **Where the car goes** is another matter. At first it slides on the way it went; who holds the key is drawn into the bend. The steering help (settings) keeps the way of the car on the road, and lets the key choose the side of the road. At 0 it does nothing.
-* **Into a side street**: the help looks where a tight bend to the side of the key would lead. If there is road, it lets go and the car turns off. With 45 km/h that works at most corners of the city, with 60 one has to brake first.
-* From standing: circles on the spot.
+| | normal drive (all four wheels pull) | drift mode (rear wheels pull) |
+|---|---|---|
+| begin | handbrake (`Space` or `X`) and a key; slowly also gas and a key | gas and a key: 15° after .7 s; or the handbrake |
+| the same key and gas | the slide stays at 35 to 45° | the car spins after 2 s |
+| no key, gas | comes back by itself within 3 s | spins, more slowly |
+| **the other key**, gas | straight after 1 s, and who keeps the key swings over to the other side | the angle grows to 50°, stays for a second and comes back slowly: tap the key to hold a slide |
+| the other key, no gas | straight after 1 to 1.5 s | straight after 2 s |
+| brake | turns on and stops | the same |
 
-## How it works
+So a drift is held with the key **against** the slide and the foot on the gas: let the key go for a moment to get more angle, press it on to get less. Let go early when the car comes back, it needs a moment to calm down. From standing with gas and a key: circles on the spot.
 
-`Drifter.step()` runs with the physics and leaves four numbers, which `Driver` hands to the car (`Controls`):
+## The car of the drift mode
 
-* `share` → `slide`: how much of a slide this is. The drive goes to the rear axle, the front wheels may turn to 50°, the engine has twice the torque (`slideTorque`), and the gearbox takes the gear in which the rear wheels can turn fast enough: speed / cos(angle).
-* `turn`: help to turn, up to 11 rad/s². Wanted turning speed = that of the way + (wanted angle − angle) / .2 s. A person feels the tail in the seat and catches it; a key cannot do that. In a steady slide it is about 1 rad/s²: the tyres do nearly all of it.
-* `loose`: the rear tyres lose 22 % of their grip on tarmac, nothing on dirt and in the snow.
-* `side`: share of the side force of the front tyres. The key draws with 45 %, with all of it after a second or with the handbrake. The help estimates what the rear tyres do to the way of the car and lets the front ones add what the road needs (`need − rear`), at any angle.
+`driftCar(p)` (`src/physics/drift.ts`) makes it out of any car in any weather, the way such cars are built: 95 % of the torque at the rear, an open centre and a locked rear differential, 55 % more torque, 54° of lock, rear tyres with 8 % less grip, and tyres that let go softly. Nothing else is different from the normal drive, and nothing works only while the car slides.
 
-`driftCar(p)` makes the set-up of the drift mode out of any car in any weather: 5 % of the torque to the front axle, an open centre and a locked rear differential, 54° of lock, tyres that lose less when they slide.
-
-The first version asked the road how much angle a key gets (a third of it on a straight) and braked by itself. On the short winding stage that was pleasant, in straight streets the car seemed to hold the road and to straighten its wheel whatever one did.
-
-Somebody with keys who holds the gas, reacts after .2 s and brakes before tight bends (`person()` in the test) goes sideways on 72 to 75 % of the three old roads, 2 % beside the road.
+A program with keys that sees everything .2 s late (`hold()` in the test) keeps a slide of about 25° for as long as it likes, with every car, in the wet, in the dry and in the snow. Without its key against the slide it spins.
 
 ## Points (`src/game/drift_score.ts`)
 

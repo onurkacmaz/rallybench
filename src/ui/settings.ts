@@ -36,7 +36,6 @@ export const ROWS: Row[] = [
   scale('fov', 'Field of view', 50, 90, 2, v => v + '°', 'The camera of the film has 66°.'),
   scale('cameraShake', 'Camera shake', 0, 1, .1, percent, 'The camera is bolted to the roll cage.'),
   choice('gearbox', 'Gearbox', [['auto', 'Automatic'], ['manual', 'Manual']], 'Six gears. Manual: you change them yourself.', 'Driving'),
-  scale('steeringHelp', 'Steering help', 0, 1, .1, percent, 'Helps to catch a slide. Off is for wheels and brave people.'),
   choice('units', 'Units', [['km/h', 'km/h'], ['mph', 'mph']], 'Speed and distance.'),
   choice('hud', 'Instruments', [[true, 'On'], [false, 'Off']], 'Off: only the car, the road and the time at the finish.'),
   scale('volume', 'Volume', 0, 1, .1, percent, 'Everything you hear.', 'Sound'),

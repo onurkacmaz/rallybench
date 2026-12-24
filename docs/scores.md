@@ -28,7 +28,7 @@ Runs of the computer, of tests and films are never sent (`RunResult.driver`, `UI
 
 ## What is stored
 
-* For every driver, until it is deleted: nickname, random number (never shown), a public mark made of both, time, splits, penalties, top speed, gearbox, steering help, day, checked or not.
+* For every driver, until it is deleted: nickname, random number (never shown), a public mark made of both, time, splits, penalties, top speed, gearbox, day, checked or not. (The column `help` was the steering help; there is none any more, it is always 0.)
 * For the first 100 also the record of keys and pedals. It is deleted when the run falls out of the 100.
 * Against spam: a one-way number made of address, hour and the secret `SALT`, with a counter. It means nothing after the hour and is deleted soon after.
 * No addresses, no user agents, no countries, no cookies, no times of day.

@@ -4,13 +4,13 @@
 
 | | picture | ground | the computer drives the stage in |
 |---|---|---|---|
-| As in the film (`film`) | rain, a first hole in the clouds, low sun at the end; changes along the road | as in the film | 56.6 s |
-| Evening sun (`sunny`) | the second sun of the film on the whole stage, dry road | no water, 9 % more grip | 55.1 s |
-| Dry and grey (`grey`) | closed clouds, dry road | the same | 55.1 s |
-| Downpour (`storm`) | most rain, wind, dark sky | puddles half as deep again, 7 % less grip | 60.6 s |
-| Thick fog (`fog`) | twelve times the fog of the film, white under the crowns too; no rain, wet road | as in the film | 56.6 s |
-| Night (`night`) | a hundredth of the sky: the lamps light the road; no rain, wet road | as in the film | 56.6 s |
-| Snow (`snow`) | snow on road, land and plants, flakes | half the grip, soft curve | 77.9 s |
+| As in the film (`film`) | rain, a first hole in the clouds, low sun at the end; changes along the road | as in the film | 60.2 s |
+| Evening sun (`sunny`) | the second sun of the film on the whole stage, dry road | no water, 9 % more grip | 58.6 s |
+| Dry and grey (`grey`) | closed clouds, dry road | the same | 58.6 s |
+| Downpour (`storm`) | most rain, wind, dark sky | puddles half as deep again, 7 % less grip | 63.8 s |
+| Thick fog (`fog`) | twelve times the fog of the film, white under the crowns too; no rain, wet road | as in the film | 60.2 s |
+| Night (`night`) | a hundredth of the sky: the lamps light the road; no rain, wet road | as in the film | 60.2 s |
+| Snow (`snow`) | snow on road, land and plants, flakes | half the grip, soft curve | 80.3 s |
 
 ## How it works
 

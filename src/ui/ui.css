@@ -192,7 +192,7 @@
 .ui .tab.on { color: var(--ink); background: var(--grain, none) var(--paper); }
 .sheet { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; padding: .34rem .5rem .3rem; }
 .sheet .table { position: relative; min-height: 0; display: flex; flex-direction: column; }
-.sheet .line { flex: none; display: grid; grid-template-columns: .84rem 1fr 1.5rem 1.36rem 1.56rem 1.62rem 1.7rem; height: .54rem; line-height: .54rem; border-bottom: var(--hair) solid var(--line); white-space: nowrap; }
+.sheet .line { flex: none; display: grid; grid-template-columns: .84rem 1fr 1.6rem 1.5rem 1.7rem 1.8rem; height: .54rem; line-height: .54rem; border-bottom: var(--hair) solid var(--line); white-space: nowrap; }
 .sheet .line.th { height: .44rem; line-height: .48rem; }
 .sheet .line > :first-child { padding-right: .26rem; text-align: right; }
 .sheet .line > :last-child { text-align: right; padding-right: .12rem; }

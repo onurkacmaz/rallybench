@@ -33,12 +33,12 @@ const pairs = (o: Record<string, Box>): Partial<Record<PartName, Box>> => Object
 /** Rounded coupe of the late nineties, longer and calmer: more turning mass, more drive at the front, a flat torque curve. */
 const HOSHI: CarParams = {
   ...CAR, bodyMass: 1105, Ipitch: 1880, Iroll: 490, Iyaw: 2130, cgY: .07, cgZ: .455, spring: [35e3, 34e3], bar: [900, 300],
-  torque: [0, 95, 140, 192, 238, 246, 232, 206, 172, 112], noBoost: .56, engineInertia: .11, top: [12.8, 19.2, 26.0, 33.2, 40.8, 48.8], frontShare: .27, rearGrip: .935, drag: .55, liftRear: .06, halfW: .87, nose: 2.09, tail: -2.12,
+  torque: [0, 86, 126, 173, 214, 221, 209, 185, 155, 101], noBoost: .56, engineInertia: .11, top: [12.8, 19.2, 26.0, 33.2, 40.8, 48.8], frontShare: .47, rearGrip: 1.02, drag: .55, liftRear: .06, halfW: .87, nose: 2.09, tail: -2.12,
 };
 /** Short hatchback on wide arches: much more push, little turning mass, most of it on the rear wheels. */
 const KOBOLD: CarParams = {
   ...CAR, bodyMass: 1120, Ipitch: 1620, Iroll: 510, Iyaw: 1790, cgY: .06, cgZ: .47, spring: [37e3, 36e3], damperBump: [1600, 1550], bar: [700, 200],
-  torque: [0, 95, 140, 196, 252, 270, 266, 248, 218, 154], noBoost: .54, engineInertia: .105, top: [13.2, 20.0, 27.0, 34.2, 41.8, 49.8], frontShare: .20, rearGrip: .91, drag: .62, liftFront: .02, liftRear: .04, brakeFront: 2750, brakeRear: 1850, handbrakeRear: 3000, halfW: .89, nose: 1.99, tail: -1.82,
+  torque: [0, 86, 126, 176, 227, 243, 239, 223, 196, 139], noBoost: .54, engineInertia: .105, top: [13.2, 20.0, 27.0, 34.2, 41.8, 49.8], frontShare: .36, rearGrip: .98, drag: .62, liftFront: .02, liftRear: .04, brakeFront: 2750, brakeRear: 950, handbrakeRear: 3000, halfW: .89, nose: 1.99, tail: -1.82,
 };
 
 export const CARS: Record<CarId, CarSpec> = {

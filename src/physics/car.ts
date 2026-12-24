@@ -10,23 +10,15 @@ import { Powertrain } from './powertrain.ts';
 import { Collider } from './collide.ts';
 import { asin, atan2, cos, exp, pow, sin } from './num.ts';
 
-/** What reaches the car after the driving help. */
+/** What the driver does with the car. */
 export interface Controls {
-  /** angle of the front wheels, rad, + = right */
+  /** angle that the steering wheel asks of the front wheels, rad, + = right */
   steer: number;
   throttle: number; brake: number; handbrake: number;
-  /** what the rear brakes get of `brake`; 1 = all */
-  rear: number;
   /** 1 = pressed */
   clutch: number;
-  /** a slide on purpose (drift.ts): how much of one it is, 0 … 1 (the drive goes to the rear axle, the wheels turn further), help to turn, rad/s², + = to the right, and the share of their grip that the rear tyres lose; 0 in any other drive */
-  slide: number; turn: number; loose: number;
-  /** the foot on the brake: how much of the extra grip (CarParams.brakeGrip) the tyres have */
-  bite: number;
 }
-/** Largest angle of the front wheels: who slides on purpose may turn them further, or the car could not go straight on while its nose points into the wood. */
-export const lockOf = (p: CarParams, slide: number) => p.steerMax + Math.max(0, .88 - p.steerMax) * slide;
-export const newControls = (): Controls => ({ steer: 0, throttle: 0, brake: 0, handbrake: 0, rear: 1, clutch: 0, slide: 0, turn: 0, loose: 0, bite: 0 });
+export const newControls = (): Controls => ({ steer: 0, throttle: 0, brake: 0, handbrake: 0, clutch: 0 });
 
 const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
 const sst = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -53,7 +45,7 @@ export class Car {
   readonly use = F4(); readonly useX = F4(); readonly useY = F4();
   /** place on the stage and the centre line there */
   s = 0; d = 0; readonly road: CentrePoint = centrePoint();
-  t = 0; steerNow = 0; /** the steering wheel as one sees it */ readonly rim = new Rim(); private inp: Controls = newControls();
+  t = 0; /** angle that the steering wheel asks for; by so much the front wheels give way under the side force, rad */ steerNow = 0; play = 0; /** the steering wheel as one sees it */ readonly rim = new Rim(); private inp: Controls = newControls();
   events: CarEvent[] = []; private engine = 1;
   /** seconds in the air; seconds since the last hit; hardest hit and scrape of the last step in m/s and the side of it */
   air = 0; sinceHit = 9; hit = 0; hitSide = 0; hitSolid = -1; scrape = 0; scrapeSolid = -1; /** change of speed by the contacts of this step, car space, m/s */ readonly jolt = new Float64Array(3);
@@ -72,7 +64,7 @@ export class Car {
     const pitch = atan2((z[0] + z[1] - z[2] - z[3]) / 2, this.p.yFront - this.p.yRear), roll = atan2((z[0] + z[2] - z[1] - z[3]) / 2, 2 * this.p.trackHalf); this.attitude(yaw, pitch, roll);
     const R = this.R, zb = (z[0] + z[1] + z[2] + z[3]) / 4, cy = this.p.cgY, cz = this.p.cgZ; this.pos[0] = x + R[3] * cy + R[6] * cz; this.pos[1] = y + R[4] * cy + R[7] * cz; this.pos[2] = zb + R[5] * cy + R[8] * cz;
     for (let k = 0; k < 3; k++) { this.vel[k] = R[3 + k] * v; this.rot[k] = 0; this.acc[k] = 0; } for (const a of [this.heave, this.heaveV, this.bendX, this.bendY, this.slipX, this.slipY, this.wet, this.bang, this.use, this.useX, this.useY]) a.fill(0); this.spinV.fill(v / this.p.tyreR); for (let i = 0; i < 4; i++) this.load[i] = this.rest[i] + this.p.cornerMass * G;
-    { const D = this.drive; let gear = 1; while (gear < 6 && v / this.p.top[gear - 1] > .84) gear++; D.reset(Math.max(1050, v * D.ratioOf(gear) / this.p.tyreR * 30 / Math.PI), gear); } this.s = s; this.d = d; this.steerNow = 0; this.rim.set(); this.steer.fill(0); this.air = 0; this.lifted = false; this.fall = 0; this.sinceHit = 9; this.hit = 0; this.scrape = 0; this.body.moved();
+    { const D = this.drive; let gear = 1; while (gear < 6 && v / this.p.top[gear - 1] > .84) gear++; D.reset(Math.max(1050, v * D.ratioOf(gear) / this.p.tyreR * 30 / Math.PI), gear); } this.s = s; this.d = d; this.steerNow = this.play = 0; this.rim.set(); this.steer.fill(0); this.air = 0; this.lifted = false; this.fall = 0; this.sinceHit = 9; this.hit = 0; this.scrape = 0; this.body.moved();
   }
 
   /** Attitude = Rz(−yaw) · Rx(pitch) · Ry(roll). */
@@ -100,11 +92,11 @@ export class Car {
     const ox = rx0 * rot[0] + fx0 * rot[1] + ux * rot[2], oy = ry0 * rot[0] + fy0 * rot[1] + uy * rot[2], oz = rz0 * rot[0] + fz0 * rot[1] + uz * rot[2];                 // turning speed in the world
     const vfwd = vel[0] * fx0 + vel[1] * fy0 + vel[2] * fz0, speed = Math.sqrt(vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2]);
     g.sample(this.s, this.road); const head = this.road.heading, curv = this.road.curvature;
-    // ---- steering: the wheel inside the bend turns further
-    { const far = lockOf(p, c.slide), st = this.steerNow = clamp(c.steer, -far, far), k = p.ackermann * st * st * p.trackHalf / p.wheelbase; this.steer[0] = st - k; this.steer[1] = st + k; }
+    // ---- steering: rods, joints and rubber give way a little, the wheel inside the bend turns further
+    { this.steerNow = clamp(c.steer, -p.steerMax, p.steerMax); this.play = p.steerGive * clamp(this.acc[0] / G, -1.2, 1.2) * sst(3, 10, vfwd); const st = this.steerNow - this.play, k = p.ackermann * st * st * p.trackHalf / p.wheelbase; this.steer[0] = st - k; this.steer[1] = st + k; }
     this.rim.step(rimAngle(this.steerNow, p.steerMax));
 
-    let Fx = 0, Fy = 0, Fz = 0, Mx = 0, My = 0, Mz = 0, sumLoad = 0; const gx = -G * rz0, gy = -G * fz0, gz = -G * uz, rear = ((p as { rearGrip?: number }).rearGrip ?? 1) * (1 - c.loose), bite = 1 + p.brakeGrip * c.bite;
+    let Fx = 0, Fy = 0, Fz = 0, Mx = 0, My = 0, Mz = 0, sumLoad = 0; const gx = -G * rz0, gy = -G * fz0, gz = -G * uz, rear = p.rearGrip;
     for (let i = 0; i < 4; i++) {
       const lx = this.wx[i], ly = this.wy[i] - p.cgY, lz = p.tyreR + this.heave[i] - p.cgZ, hx = rx0 * lx + fx0 * ly + ux * lz, hy = ry0 * lx + fy0 * ly + uy * lz, hz = rz0 * lx + fz0 * ly + uz * lz, wxp = pos[0] + hx, wyp = pos[1] + hy, wzp = pos[2] + hz;
       g.project(wxp, wyp, this.ws[i], this.sd); const s = this.sd.s, d = this.sd.d; this.ws[i] = s; this.wd[i] = d;
@@ -117,7 +109,7 @@ export class Car {
       let N = 0; if (press > 0) { N = p.tyreRate * press - p.tyreDamp * vn * Math.min(1, press * 100); if (press > p.rimGap) N += (press - p.rimGap) * p.rimRate * (vn < 0 ? 1 : .15); if (press > .025 && vn > 0) N *= 1 - (1 - p.tyreReturn) * Math.min(1, (press - .025) * 40) * Math.min(1, vn * 5); N = clamp(N, 0, p.loadMax); }
       this.cx[i] = wxp - nx * dist; this.cy[i] = wyp - ny * dist; this.cz[i] = wzp - nz * dist; let slipX = 0, slipY = 0; const U = this.spinV[i] * p.tyreR;
       if (N > 0) {
-        const G_ = g.surface(s, d, this.sf); G_.water *= p.water; this.water[i] = G_.water; this.dirt[i] = G_.dirt; this.soft[i] = G_.soft; mixGrip(p, G_.water, G_.dirt, G_.soft, G_.patch, speed, this.grip); this.grip.mu *= bite; if (i > 1) this.grip.mu *= rear; if (speed < 6 && G_.soft > 0) this.grip.mu *= 1 + DIG * G_.soft * (1 - speed / 6);
+        const G_ = g.surface(s, d, this.sf); G_.water *= p.water; this.water[i] = G_.water; this.dirt[i] = G_.dirt; this.soft[i] = G_.soft; mixGrip(p, G_.water, G_.dirt, G_.soft, G_.patch, speed, this.grip); if (i > 1) this.grip.mu *= rear; if (speed < 6 && G_.soft > 0) this.grip.mu *= 1 + DIG * G_.soft * (1 - speed / 6);
         // directions in the road plane: forward = normal × axle, side = forward × normal
         let tx = ny * az - nz * ay, ty = nz * ax - nx * az, tz = nx * ay - ny * ax; const tl = 1 / Math.sqrt(tx * tx + ty * ty + tz * tz); tx *= tl; ty *= tl; tz *= tl; const bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx;
         const qx = hx - nx * dist, qy = hy - ny * dist, qz = hz - nz * dist, cvx = vel[0] + oy * qz - oz * qy, cvy = vel[1] + oz * qx - ox * qz, cvz = vel[2] + ox * qy - oy * qx, Vx = cvx * tx + cvy * ty + cvz * tz, Vy = cvx * bx + cvy * by + cvz * bz;
@@ -135,7 +127,7 @@ export class Car {
         // a wheel dives into standing water
         const w = Math.max(0, G_.water - .006) / .02; if (w > this.wet[i] + .25 && speed > 5) { const k = Math.min(w, 1) * pow(Math.min(speed / 28, 1.2), 1.6); if (k > .06) this.emit('splash', k, lx > 0 ? 1 : -1, i); this.wet[i] = Math.max(w, 1); } else if (this.wet[i] > 0) this.wet[i] = Math.max(0, this.wet[i] - DT * 5, Math.min(w, this.wet[i]));
       } else { this.bendX[i] *= .9; this.bendY[i] *= .9; this.roadT[i] = 0; this.brakeT[i] = 1; this.fz[i] = 0; this.use[i] = this.useX[i] = this.useY[i] = 0; this.water[i] = this.dirt[i] = this.soft[i] = 0; }
-      this.load[i] = N; sumLoad += N; this.slipX[i] = slipX; this.slipY[i] = slipY; this.brakeT[i] += c.brake * (i < 2 ? p.brakeFront : p.brakeRear * c.rear) + (i < 2 ? 0 : c.handbrake * p.handbrakeRear);
+      this.load[i] = N; sumLoad += N; this.slipX[i] = slipX; this.slipY[i] = slipY; this.brakeT[i] += c.brake * (i < 2 ? p.brakeFront : p.brakeRear) + (i < 2 ? 0 : c.handbrake * p.handbrakeRear);
       // spring, damper, rubber stops; the anti-roll bars follow below
       const h = this.heave[i], hv = this.heaveV[i], a = i < 2 ? 0 : 1, deep = clamp((h - .015) / .065, 0, 1); let S = this.rest[i] + p.spring[a] * h + (hv > 0 ? p.damperBump[a] * (1 + p.bumpDeep * deep) : p.damperRebound[a] * (1 + p.reboundDeep * deep)) * hv / (1 + Math.abs(hv) * .25);
       if (h > p.bumpStop) { S += (h - p.bumpStop) * p.bumpRate * (hv > 0 ? 1 : p.stopReturn) + Math.max(0, hv) * p.bumpDamp; if (hv > .5 && this.bang[i] <= 0) { this.emit('bang', hv / 3, lx > 0 ? 1 : -1, i); this.bang[i] = .25; } } else if (h < -p.droopStop) S += (h + p.droopStop) * p.droopRate; this.bang[i] -= DT; this.fs[i] = S;
@@ -148,11 +140,11 @@ export class Car {
     if (uz < .82 && uz > -.35) { const k = sst(.82, .62, uz) * sst(-.35, -.10, uz); My -= k * ((rz0 < 0 ? 1 : -1) * RIGHT * p.bodyMass * G + 700 * rot[1]); }
 
     // ---- clutch, gears, differentials, brakes; the wheels push back on the body when they speed up or are stopped (nose up or down in the air)
-    const v4 = this.spinV, before = v4[0] + v4[1] + v4[2] + v4[3]; { const E = this.drive.state; if (E !== this.engine) { if (E === 2) this.emit('engineOn', 1); else if (E === 0) this.emit('engineOff', 1); this.engine = E; } } this.drive.step(c.throttle, c.clutch, v4, this.roadT, this.brakeT, c.handbrake, clamp(1 - sumLoad / 5000, 0, 1), c.slide); Mx += p.wheelInertia * (v4[0] + v4[1] + v4[2] + v4[3] - before) / DT;
+    const v4 = this.spinV, before = v4[0] + v4[1] + v4[2] + v4[3]; { const E = this.drive.state; if (E !== this.engine) { if (E === 2) this.emit('engineOn', 1); else if (E === 0) this.emit('engineOff', 1); this.engine = E; } } this.drive.step(c.throttle, c.clutch, v4, this.roadT, this.brakeT, c.handbrake, clamp(1 - sumLoad / 5000, 0, 1)); Mx += p.wheelInertia * (v4[0] + v4[1] + v4[2] + v4[3] - before) / DT;
     if (this.drive.pop > 0) { this.emit('backfire', this.drive.pop); this.drive.pop = 0; }
 
     // ---- accelerations of the body
-    const mass = p.bodyMass + 4 * p.cornerMass, aX = Fx / mass + gx, aY = Fy / mass + gy, aZ = Fz / p.bodyMass + gz, w0 = rot[0], w1 = rot[1], w2 = rot[2], I0 = p.Ipitch, I1 = p.Iroll, I2 = p.Iyaw, b0 = (Mx - (I2 - I1) * w1 * w2) / I0, b1 = (My - (I0 - I2) * w2 * w0) / I1, b2 = (Mz - (I1 - I0) * w0 * w1) / I2 - c.turn;
+    const mass = p.bodyMass + 4 * p.cornerMass, aX = Fx / mass + gx, aY = Fy / mass + gy, aZ = Fz / p.bodyMass + gz, w0 = rot[0], w1 = rot[1], w2 = rot[2], I0 = p.Ipitch, I1 = p.Iroll, I2 = p.Iyaw, b0 = (Mx - (I2 - I1) * w1 * w2) / I0, b1 = (My - (I0 - I2) * w2 * w0) / I1, b2 = (Mz - (I1 - I0) * w0 * w1) / I2;
     vel[0] += (rx0 * aX + fx0 * aY + ux * aZ) * DT; vel[1] += (ry0 * aX + fy0 * aY + uy * aZ) * DT; vel[2] += (rz0 * aX + fz0 * aY + uz * aZ) * DT; rot[0] += b0 * DT; rot[1] += b1 * DT; rot[2] += b2 * DT;
     // ---- wheels on their springs
     for (let i = 0; i < 4; i++) {

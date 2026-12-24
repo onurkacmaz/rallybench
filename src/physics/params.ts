@@ -52,16 +52,14 @@ export const CAR = {
   soft: { mu: .60, peakX: .28, peakY: .32, shape: 1.10, roll: .120 } as GripSet,
 
   /** grip of the rear tyres against the front ones */
-  rearGrip: .92,
+  rearGrip: 1,
   /** standing water against that of the stage, and the number of the weather (src/weather.ts) */
   water: 1, climate: 0,
 
   // ---- engine: five cylinders, 2.1 litres, turbo
   idle: 1050, limiter: 8180, engineInertia: .11,
   /** full load at full boost, N m, every 1000 rpm from 0. The engine of the film has two thirds more: 100 km/h after 4 s and the last gear after 4.5 s, too much for roads that go on for 17 km */
-  torque: [0, 90, 126, 170, 214, 229, 224, 209, 185, 126],
-  /** so much more torque while the car slides on purpose (drift.ts), else the wheels would stop spinning in the higher gears */
-  slideTorque: 1,
+  torque: [0, 81, 113, 153, 193, 206, 202, 188, 167, 113],
   /** share of the torque without boost */
   noBoost: .60,
   frictionA: 14, frictionB: .0062,
@@ -75,14 +73,13 @@ export const CAR = {
   /** a start with the foot on the floor: revs above idle at which the clutch begins to bite, and at which it is closed */
   launch: [700, 2600],
   /** share of the torque that goes to the front axle */
-  frontShare: .20,
+  frontShare: .40,
   /** differentials: locking torque without load, share of the axle torque added to it, and what a difference of speed adds (N m per rad/s) */
   centre: { preload: 30, ramp: .10, viscous: 9 }, front: { preload: 15, ramp: .15, viscous: 4 }, rear: { preload: 30, ramp: .30, viscous: 8 },
 
   // ---- brakes, N m per wheel at full pedal
-  brakeFront: 2600, brakeRear: 1750, handbrakeRear: 2800,
-  /** the tyres hold so much better while the driver brakes (share): the roads are long, the cars fast, and a corner should not begin with a skid */
-  brakeGrip: .18,
+  /** the balance leaves the rear tyres a good part of their grip, so the tail follows when somebody brakes in a bend */
+  brakeFront: 2600, brakeRear: 900, handbrakeRear: 2800,
 
   // ---- air: 0.5 · density · area · coefficient
   drag: .56, liftFront: .10, liftRear: .24, airY: .1, airZ: .62,
@@ -90,6 +87,8 @@ export const CAR = {
   // ---- steering
   /** largest angle of the front wheels, rad, and how the steering wheel follows: 9 : 1 around the middle, quicker towards the lock (the hands never leave the rim) */
   steerMax: .60, steerRatio: 9, steerWheelMax: 108,
+  /** rods, joints and rubber give way under the side force of the front tyres, as in every car, rad per g. Without it a car with a short wheelbase answers one degree at 100 km/h with half a g */
+  steerGive: .055,
   /** inner wheel turns further (share of the ideal) */
   ackermann: .35,
 
@@ -98,28 +97,15 @@ export const CAR = {
 };
 export type CarParams = typeof CAR;
 
-/** Hands and feet of the driver, see driver.ts. "help" below is the steering help of the settings, 0 … 1. */
+/** Hands and feet of the driver, see driver.ts. */
 export const HANDS = {
-  // ---- a key becomes a turn of the hands: seconds from nothing to full (slow and fast car), back to nothing, from one side to the other (per half)
-  press: .19, pressFast: .15, release: .10, over: .10,
-  /** full key: slip of the front tyres, as a share of their best slip */
-  slip: 1.25,
-  /** tail out: from this slip angle of the rear axle on (rad; less help allows more, a key into the slide too) the hands steer against it, rad per rad */
-  catchFrom: .12, catchFree: .11, dare: .23, catch: .55, catchHelp: .3,
-  /** a key against the slide, or none any more, brings the tail back within about so many seconds. Shares of the side force of the front tyres: against the push of the rear ones, per rad/s of wrong turning speed, and the most that helps the tail back while no key is pressed */
-  back: .8, hold: .9, meet: 1.8, push: .75,
-  /** without a key the hands calm the turning of the car, rad per rad/s, and what the help adds */
-  calm: .12, calmHelp: 1.1,
-  /** the car follows the road by itself a little while no key is pressed: share of the side force that the road needs; the hands turn the car back to the road at most as fast as with so many g */
-  road: .95, lane: 2,
-  /** fastest movement of the front wheels, rad/s, and how directly they follow, s */
-  rate: 4.6, lag: .024,
-  /** how much of the wheelspin the help takes away, and how much less while a steering key is pressed; how much more a rear wheel may lock then. A stab of the brake lets the tail come round; a foot that stays on the brake for longer than `stab` seconds does not: `sure` = how much of `dare` it takes away */
-  spinHelp: .8, spinTurn: .85, lockTurn: .1, stab: .3, sure: 1,
-  /** Braking keeps the car in line (sliding on purpose is the business of the handbrake). Slip angle of the tail, rad, from which that begins and at which it is all there; what the rear brakes give up for a full key and for a tail that comes round; help to turn back, rad/s² per rad and per rad/s, and the most of it */
-  line: [.04, .16], ease: .35, easeTail: .75, right: [42, 5], rightMost: 7,
-  // ---- pedals: seconds from nothing to full and back
-  gas: .12, gasOff: .06, brake: .12, brakeOff: .06,
+  /** So far a person turns the wheel: the angle of the tightest bend that the road holds at this speed, and on top this share of the slip with which the front tyres hold best. */ grip: 1.15,
+  /** seconds of a key from the middle to there, and back to the middle; against a slide and over to the other side the hands are as fast as they can, rad/s at the front wheels (1400 degrees a second at the rim) */ turn: .28, home: .10, flick: 2.8,
+  /** The key against a slide turns the front wheels by this share of the way to where the car goes. With all of it the tail comes back like a whip and swings over to the other side; with a little less the front tyres hold against it, and a slide can be kept. It counts as a slide from this slip angle of the rear tyres on, fully from twice as much, rad */ counter: .85, slid: .08,
+  /** how directly a stick or a wheel is followed, s */ lag: .03,
+  /** seconds of the feet, down and up */ gas: .16, gasOff: .08, brake: .14, brakeOff: .08,
+  /** How hard the foot steps on the brake: share of what the front tyres hold straight on, on the road of this weather. A key knows no half way, so it stays a little below the limit; a locked tyre still holds 84 % of its best, so a wheel that locks in a bend turns again as soon as less is asked of it.
+   *  With a pedal or a trigger the floor is beyond what the tyres hold. */ stop: .85, floor: 1.3,
 };
 export type HandParams = typeof HANDS;
 

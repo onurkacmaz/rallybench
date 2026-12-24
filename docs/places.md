@@ -7,7 +7,7 @@ Four places, chosen in the menu entry *Place* or with `/?place=vidda`. What one 
 | what grows there | dark spruce wood, the stage of the film | birches in autumn, brighter | heather, grass and stones, no trees; hills to the horizon |
 | height of the road, m | −1.6 … 7.3 | −4.5 … 7.8 | −0.2 … 15.7 |
 | things to hit | 11,994 | 9,532 | 1,352 |
-| the computer drives the old road in | 56.6 s | 56.9 s | 56.9 s |
+| the computer drives the old road in | 60.2 s | 60.7 s | 60.4 s |
 
 `src/places.ts` knows them: names, folder, and which files of `stage/` a place has of its own (`track road land scatter props light` and `ground_light`). The loader puts the folder of the place in their stead, everything else is shared. Only the files of the chosen place are loaded.
 

@@ -4,10 +4,10 @@ Every place is a map: a closed ring of road, which is the stage, and roads that 
 
 | | ring | roads across | the computer drives the ring in |
 |---|---|---|---|
-| Trollvei 84 | 16.6 km | 6, together 8.4 km | 10.5 min |
-| Bjørkedal 37 (`birk`) | 17.1 km | 5, 6.2 km | 10.4 min |
-| Vindvidda 112 (`vidda`) | 17.1 km | 4, 7.6 km | 10.3 min |
-| Lyshavn 9 (`havn`), the city | 15.8 km | all other streets, 55 km | 10.1 min |
+| Trollvei 84 | 16.6 km | 6, together 8.4 km | 10.9 min |
+| Bjørkedal 37 (`birk`) | 17.1 km | 5, 6.2 km | 11.0 min |
+| Vindvidda 112 (`vidda`) | 17.1 km | 4, 7.6 km | 10.8 min |
+| Lyshavn 9 (`havn`), the city | 15.8 km | all other streets, 55 km | 10.6 min |
 
 The city works differently in many ways and has a page of its own: [city.md](city.md). This page is about the other three.
 

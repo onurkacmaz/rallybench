@@ -11,7 +11,7 @@ export const LINES = [10, 401, 802, 1203, 1500];
 /** The car is never faster than this, m/s, not even downhill; LAUNCH = seconds that every car loses while it gets going. */
 const VMAX = 44, LAUNCH = 2.2, LONGEST = 45 * 60e3 + 600e3;
 
-/** A run as it goes over the wire. Times in milliseconds; splits without the penalties, time with them; pen in seconds, top in m/s, help in per cent. */
+/** A run as it goes over the wire. Times in milliseconds; splits without the penalties, time with them; pen in seconds, top in m/s. help was the steering help in per cent; there is none any more, so it is 0, and stays only because the tables have a column for it. */
 export interface Run { name: string; time: number; splits: number[]; pen: number; top: number; gear: 'auto' | 'manual'; help: number }
 /** board = number of the physics (src/game/record.ts, fingerprint): times of another car or another stage cannot be compared, so they get a table of their own. record = what the driver did, to drive the run again. */
 export interface Post extends Run { board: number; id: string; record: string }

@@ -16,8 +16,8 @@ export const PACE: Pace = { side: 6.1, push: 5.0, stop: 6.4, top: 33.6 };
 export function paceFor(p: CarParams): Pace { if (!p.climate) return PACE; const k = Math.min(1.06, p.tarmac.mu / CAR.tarmac.mu * (p.water > 1 ? .94 : 1)); return { side: PACE.side * k, push: PACE.push * k, stop: PACE.stop * k, top: Math.min(PACE.top, PACE.top * (.45 + .55 * k)) }; }
 /** Into a bend that is tighter than this radius (m) he pulls the handbrake for a moment, from so many metres before it to so many behind its beginning, until the tail is out by `slide` (rad). */
 const HAND = { radius: 50, before: 5, after: 9, slide: .24, slow: 11 };
-/** How he holds the tail: rad of the front wheels per rad/s of turning too much, and per rad of slide beyond `free`; share of the rear brakes; how much throttle a slide takes away. */
-const TAIL = { calm: .10, free: .10, catch: .3, brakes: .5, ease: 2.2 };
+/** How he holds the tail: rad of the front wheels per rad/s of turning too much, and per rad of slide beyond `free`; how much throttle a slide takes away. */
+const TAIL = { calm: .10, free: .10, catch: .3, ease: 2.2 };
 
 /** Speed over s for a line: every corner at `side`, then back from the corners with the brakes and on from them with the engine. What a corner takes of the grip is missing for braking and driving. */
 export class Plan {
@@ -41,7 +41,7 @@ export class Ai {
   readonly out: Controls = newControls(); readonly car: Car; plan: Plan;
   private aim = { x: 0, y: 0, z: 0 }; private gas = 0; private brake = 0; private wait = 0; private grip = 1;
   constructor(car: Car, plan: Plan) { this.car = car; this.plan = plan; }
-  reset() { this.gas = this.brake = this.wait = 0; this.grip = 1; const o = this.out; o.steer = o.throttle = o.brake = o.handbrake = o.clutch = 0; o.rear = 1; }
+  reset() { this.gas = this.brake = this.wait = 0; this.grip = 1; const o = this.out; o.steer = o.throttle = o.brake = o.handbrake = o.clutch = 0; }
 
   /** Forget what the feet did (waiting at the start line). */
   hold() { this.gas = 1; this.brake = 0; }
@@ -53,11 +53,11 @@ export class Ai {
     const want = clamp(2 * V * V * sin(to) / far, -10.5, 10.5), side = c.sideSpeed - c.rot[2] * (p.yFront - p.cgY), free = V > 3 ? atan2(side, Math.max(v, 3)) : 0, k = clamp(want / (.97 * G * 1.02), -.985, .985), slip = V > 3 ? p.tarmac.peakY * tan(asin(k) / p.tarmac.shape) / tan(Math.PI / 2 / p.tarmac.shape) : atan(2 * p.wheelbase * sin(to) / far);
     // the tail: r = turning to the right, tail = slip angle of the rear axle (+ = the nose points to the right of the way that it goes). He calms the turning that the path does not need, and steers against a tail that comes round
     const r = -c.rot[2], tail = V > 5 ? atan2(r * (p.cgY - p.yRear) - c.sideSpeed, Math.max(v, 3)) : 0, much = Math.sign(tail) * Math.max(0, Math.abs(tail) - TAIL.free), calm = V > 5 ? TAIL.calm * (r - want / V) + TAIL.catch * much : 0;
-    const goal = clamp(free + slip - calm, -p.steerMax, p.steerMax); o.steer += clamp((goal - o.steer) * (1 - exp(-DT / .035)), -2.4 * DT, 2.4 * DT);
+    const goal = clamp(free + slip - calm + c.play, -p.steerMax, p.steerMax); o.steer += clamp((goal - o.steer) * (1 - exp(-DT / .035)), -2.4 * DT, 2.4 * DT);
     // ---- speed
     const now = L.speed(c.s + v * .12), next = L.speed(c.s + v * .12 + 6), acc = (next * next - now * now) / 12, need = (now - v) * 1.6 + acc, drag = .5 + p.drag * v * v / 1200; let gas = clamp((need + drag) / (v < 20 ? 8 : 165 / Math.max(v, 1)), 0, 1), brake = clamp(-(need + drag + .7) / 11.5, 0, .75); if (now < .3 && v < 1.5) { brake = 1; gas = 0; }
     const spin = (c.slipX[0] + c.slipX[1] + c.slipX[2] + c.slipX[3]) * .25 / Math.max(v, 5); gas *= clamp(1 - TAIL.ease * Math.max(0, Math.abs(much) - .04), .15, 1); this.grip = clamp(this.grip + DT * (spin > .14 ? -(spin - .14) * 30 : 1.8), .25, 1); gas *= this.grip; const lock = Math.max(-c.slipX[0], -c.slipX[1], -c.slipX[2], -c.slipX[3]) / Math.max(v, 3); if (lock > .16) brake *= clamp(1 - (lock - .16) * 5, .2, 1);
-    this.gas += clamp(gas - this.gas, -DT / .06, DT / .16); this.brake += clamp(brake - this.brake, -DT / .06, DT / .10); o.throttle = this.gas; o.brake = this.brake; o.rear = TAIL.brakes; o.handbrake = 0; o.clutch = Math.max(0, o.clutch - DT / .16);
+    this.gas += clamp(gas - this.gas, -DT / .06, DT / .16); this.brake += clamp(brake - this.brake, -DT / .06, DT / .10); o.throttle = this.gas; o.brake = this.brake; o.handbrake = 0; o.clutch = Math.max(0, o.clutch - DT / .16);
     for (const q of L.pulls) if (c.s > q.from && c.s < q.to && v > HAND.slow && -q.side * atan2(c.sideSpeed, v) < HAND.slide) { o.handbrake = 1; o.throttle = 0; }
     this.gears(v, brake); return o;
   }

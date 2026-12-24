@@ -2,7 +2,7 @@
  * Driving without the renderer: the whole game (src/game) as a line drawing, with instruments for the tuning.
  *
  *   /test/drive.html                    drive: arrows or W A S D, Space, C camera, R reset, Enter restart, Esc pause; a gamepad works too
- *   ?help=0.5 &gearbox=manual &fov=66   settings
+ *   ?gearbox=manual &fov=66   settings
  *   ?auto=1 &s=300                      the computer drives, from metre 300
  *   ?who=clumsy                         one of the scripted keyboard drivers of physics.drivers.ts
  *   ?t=12 &stop=1                       12 seconds are driven before the first picture; stop = stand still then (for pictures)
@@ -17,7 +17,7 @@ declare global { interface Window { __ready?: boolean; __fail?: string; game?: G
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => q.has(k) ? Number(q.get(k)) : d, cv = document.getElementById('c') as HTMLCanvasElement, g = cv.getContext('2d')!;
 
 async function start() {
-  const T = await Track.load('/assets/stage/'), game = new Game(T, null, { ...DEFAULT_SETTINGS, steeringHelp: num('help', .5), gearbox: q.get('gearbox') === 'manual' ? 'manual' : 'auto', fov: num('fov', 66), cameraShake: num('shake', 1) }); window.game = game; game.input.attach(window, cv);
+  const T = await Track.load('/assets/stage/'), game = new Game(T, null, { ...DEFAULT_SETTINGS, gearbox: q.get('gearbox') === 'manual' ? 'manual' : 'auto', fov: num('fov', 66), cameraShake: num('shake', 1) }); window.game = game; game.input.attach(window, cv);
   // ---- the stage as points: every metre a cross section
   const D = [-6.5, -5.2, -4.4, -4, -3.3, 0, 0, 3.3, 4, 4.4, 5.2, 6.5], N = Math.floor(T.length), W = new Float64Array((N + 1) * D.length * 3), wet = new Uint8Array(N + 1), P = centrePoint(), sf = surfacePoint(), w = { x: 0, y: 0, z: 0 };
   for (let s = 0; s <= N; s++) { T.sample(s, P); D.forEach((d0, i) => { const d = i === 5 ? -P.edgeL : i === 6 ? P.edgeR : d0; T.toWorld(s, d, w); W.set([w.x, w.y, T.height(s, d)], (s * D.length + i) * 3); }); for (const d of [-1.6, -.8, 0, .8, 1.6]) if (T.surface(s, d, sf).water > .008) wet[s] |= 1 << Math.round((d + 1.6) / .8); }

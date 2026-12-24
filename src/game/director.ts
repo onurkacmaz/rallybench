@@ -63,7 +63,10 @@ export class Director {
     for (const far of [5.8, 7, 5, 8.5]) for (const by of [58, 75, 40, 95, 115, 135]) for (const side of [1, -1]) {
       const A = to + side * by * Math.PI / 180, x = hx + Math.sin(A) * far, y = hy + Math.cos(A) * far; T.project(x, y, c.s, at); const { s, d } = at, z = T.height(s, d) + 1.35; if (T.within(s, 1) !== s || Math.abs(d) > 24) continue; let seen = 0, all = 0, free = true;
       for (let i = a; i < b && free; i++) {
-        const dx = x - this.x[i], dy = y - this.y[i], sn = Math.sin(this.yaw[i]), cs = Math.cos(this.yaw[i]); if (Math.abs(dx * cs - dy * sn) < 1.9 && Math.abs(dx * sn + dy * cs) < 3) free = false; if (i < i0 - 3 || i > i0 + 14) continue; all++; let over = !this.behind(dx, dy, i);
+        const dx = x - this.x[i], dy = y - this.y[i], sn = Math.sin(this.yaw[i]), cs = Math.cos(this.yaw[i]); if (Math.abs(dx * cs - dy * sn) < 1.9 && Math.abs(dx * sn + dy * cs) < 3) free = false;
+        // not where the car comes straight at it: the operator would step aside, into the wood
+        { const j = Math.min(i + 1, this.x.length - 1), vx = (this.x[j] - this.x[i]) / STEP, vy = (this.y[j] - this.y[i]) / STEP, v = Math.hypot(vx, vy), on = (dx * vx + dy * vy) / Math.max(v, .1); if (v > 2 && v < 60 && on > 0 && on < 2.4 + 1.2 * v && Math.abs(dx * vy - dy * vx) / v < 3.1) free = false; }
+        if (i < i0 - 3 || i > i0 + 14) continue; all++; let over = !this.behind(dx, dy, i);
         for (const k of [.3, .5, .7]) { T.project(this.x[i] + dx * k, this.y[i] + dy * k, s, at); if (T.height(at.s, at.d) > this.z[i] + .55 + (z - this.z[i] - .55) * k - .15) over = false; } if (over) seen++;
       } if (!free || seen / all <= most) continue; const q: Shot = { name: 'crash', kind: 'stand', from: 0, to: 0, s, d, h: 1.35, fov: 40, fov2: 56, near: 6 }; if (this.blocked(q, s, a, b)) continue; most = seen / all; best = q; if (most === 1) return best;
     } return best;
@@ -107,7 +110,7 @@ export class Director {
   private good(q: Shot, a: number, b: number): boolean {
     if (q.kind === 'cockpit' || q.kind === 'clamp' || q.kind === 'chase') return true; const moves = q.kind === 'ride' || q.kind === 'track'; let hidden = 0;
     for (let i = a; i < b; i++) {
-      if (moves && Math.abs(this.d[i]) > 2.9) return false; shotPlace(this.track, q, this.s[i], this.d[i], this.p); const dx = this.p.x - this.x[i], dy = this.p.y - this.y[i], sn = Math.sin(this.yaw[i]), cs = Math.cos(this.yaw[i]);
+      if (Math.abs(this.d[i]) > (moves ? 2.9 : q.kind === 'drone' ? 9 : 99)) return false; shotPlace(this.track, q, this.s[i], this.d[i], this.p); const dx = this.p.x - this.x[i], dy = this.p.y - this.y[i], sn = Math.sin(this.yaw[i]), cs = Math.cos(this.yaw[i]);
       if (this.p.z - this.z[i] < 2.2 && Math.abs(dx * cs - dy * sn) < 1.75 && Math.abs(dx * sn + dy * cs) < 3.4) return false; if (q.kind !== 'drone' && this.behind(dx, dy, i)) hidden++;
     } return hidden < (b - a) * .22;
   }

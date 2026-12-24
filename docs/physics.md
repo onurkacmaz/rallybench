@@ -20,7 +20,7 @@ sound(game.car, game.events); ui.update(game.hud, game.playRate);
 * On a map the roads really never end ([maps.md](maps.md)): the ring closes, and at a junction the car may turn into another road (`Track.choose()`, called after every step). It can go 62 m beside a road (`Track.wide`), in the city everywhere but into the water (`Track.drowned()`).
 * On the old road of 1.6 km, which the tests still drive, 118 m behind the finish the car comes in 118 m in front of the start, with the same speed, and the other way round (`round()`); the picture gets dark for a moment (`hud.dip`). The world is solid for 24 m on both sides. Beyond that, or after 2.5 s on its roof, the car is put back on the road, in the way in which it was going. Whoever is stuck only hears of it (`hud.tell`) and presses R.
 * `restart()` (Enter) repairs: the car is whole and stands on the road beside the place, posts and signs stand up again.
-* Steering help, the eyes of the driver and the chase camera follow the road both ways (`wayOn()` in `driver.ts`), and more than 5 m beside the middle nothing pulls the car back. `Driver.roam` is off on the stage. `node test/free.test.ts`.
+* The eyes of the driver and the chase camera follow the road both ways (`wayOn()` in `driver.ts`). `node test/free.test.ts`.
 
 ## Files
 
@@ -41,21 +41,29 @@ sound(game.car, game.events); ui.update(game.hud, game.playRate);
 
 ## Hands and feet
 
-A key is not an angle of the wheels. The front wheels point by themselves where the front axle really goes (as castor does it in a car); the key adds the slip that gives the wanted share of the side force. So the car turns in as hard as the ground allows at any speed, and the tail is free to come round to about 25°.
+**There is no help.** A key turns the steering wheel to its own side and nowhere else; let it go, and the wheel goes back to the middle. Nobody steers against a slide but the player, nothing follows the road, nothing calms the car, wheels spin and wheels lock. `node test/physics.test.ts slide` watches over it. `driver.ts` only decides what a key cannot say, because it knows no half way (`HANDS` in `params.ts`):
 
-**Into a slide:** foot off the throttle and a key, a flick to the other side first, or the handbrake (it opens the clutch, the rear wheels stop at once, the engine keeps its revs). Handbrake and key begin a slide on purpose, which the car then holds as long as the gas is down ([drift.md](drift.md)). **Out of it:** let the key go or press the other one. The rear tyres push the tail back by themselves, so hard that the car would swing over to the other side; the front axle holds against that (`HANDS.hold`, `back`), and the tail stands still when it is in line.
+* **How far the wheel is turned:** what the tightest bend takes that the road can hold at this speed, and on top the slip with which the front tyres hold best (`grip`). Further would only push the car straight on. .28 s from the middle to there, back in .1 s, over to the other side as fast as hands can.
+* **The key against a slide** turns the front wheels by 85 % of the way to where the car goes (`counter`), and they come back with the car, as a wheel does it that runs through open hands. With 100 % the tail comes back like a whip; with 85 % the front tyres hold against it a little, and a slide can be kept. Only as long as the player holds that key.
+* **How hard the foot brakes:** 85 % of what the front tyres hold straight on, on the road of this weather (`stop`). Who also turns the wheel as far as it goes asks for more than the tyres have: the front wheels lock and the car goes straight on, until less is asked of it. A real pedal or a trigger goes beyond that.
+* **The gearbox**, unless it is set to manual.
 
-The **steering help** (0 … 1) catches a tail that comes round too far, calms the car and lets it follow the road a little while no key is pressed; it also takes away a part of the wheelspin. The brakes never lock for long, each axle has a foot of its own.
+A stick gives the angle itself; the way of the car only sets how far its end goes.
 
-**The brake keeps the car in line** (`line`, `ease`, `right` in `HANDS`). Once it was a second way into a slide: brake and key threw the tail out by 30°. Since the handbrake begins slides that is only a nuisance: now the rear brakes give way when the wheels are turned or the tail comes round, the car is helped back into line, and the tyres hold 18 % better as long as the foot is down (`brakeGrip`). With the key held all the time the tail moves by 7°; from 100 km/h the car stands after 40 m on dry tarmac. In a slide the brake ends it within half a second.
+**So the car has to be good-natured by itself.** The steering gives way under load as in every car (`steerGive`, 3° at 1 g): without it 1° of the wheel made half a g at 100 km/h, and nobody could drive that with keys. 40 % of the torque go to the front axle (VARG R4), front and rear tyres hold equally well, and the brakes leave the rear tyres a good part of their grip, so the tail follows when somebody brakes in a bend.
 
-| help .5, key held 1 – 1.5 s | 60 | 80 | 100 km/h |
+**Into a slide:** the handbrake and a key (it opens the clutch, the rear wheels stop at once, the engine keeps its revs), a flick to the other side first, or a lot of gas in a slow bend. **Out of it:** the other key, let go early; foot off the gas. More in [drift.md](drift.md).
+
+| key held 1 – 1.5 s, wet road | 60 | 80 | 100 km/h |
 |---|---|---|---|
-| key and full throttle | 26° | 24° | 24° |
-| foot off, key | 14° | 20° | 25° |
-| handbrake .4 s, then key and gas (stays as long as both are held) | 49° | 50° | 50° |
+| key and full throttle | 13° | 8° | 9° |
+| foot off, key | 4° | 7° | 10° |
+| flick to the other side first | 9° | 16° | 30° |
+| handbrake .4 s, then key and gas | 44° | 60° | 70° |
 
-`node test/feel.slides.ts` prints the whole table, `node test/feel.ts` lets simulated beginners drive the stage. **Change numbers with these two and with a real keyboard, not with lap times:** the fastest car on paper is one on rails.
+From 100 km/h the car stands after 46 m on a dry road, after 50 m on a wet one and after 85 m in the snow.
+
+`node test/feel.slides.ts` prints the whole table, `node test/feel.ts` lets simulated beginners drive the stage ([handling.md](handling.md)). **Change numbers with these two and with a real keyboard, not with lap times:** the fastest car on paper is one on rails.
 
 ## A run as text
 
@@ -103,8 +111,8 @@ The **steering help** (0 … 1) catches a tail that comes round too far, calms t
 
 | | |
 |---|---|
-| 0–60, 0–100 km/h; top speed; 100–0 | 2.8 s, 5.7 s; 170 km/h; 43 m on the wet road |
-| steady circle R 30 / 50 / 100 m | .79 / .78 / .85 g |
-| jump at 86 / 108 / 122 / 137 km/h | .04 / .40 / .52 / .60 s in the air, 1.7 / 4.0 / 6.3 / 6.1 g at the landing |
-| tree of 32 cm at 100 km/h, beside the middle by 0 / .3 / .6 / .85 m | 9 / 39 / 83 / 100 km/h four seconds later |
-| computer driver | 56.6 s, never more than .6 m from the line |
+| 0–60, 0–100 km/h; top speed; 100–0 | 2.8 s, 6.2 s; 173 km/h; 50 m on the wet road |
+| steady circle R 30 / 50 / 100 m | .77 / .74 / .76 g |
+| jump at 86 / 108 / 122 / 137 km/h | .01 / .38 / .50 / .59 s in the air, 1.6 / 3.9 / 6.1 / 6.3 g at the landing |
+| tree of 32 cm at 100 km/h, beside the middle by 0 / .3 / .6 / .85 m | 8 / 32 / 71 / 90 km/h four seconds later |
+| computer driver | 60.3 s, never more than .6 m from the line |
