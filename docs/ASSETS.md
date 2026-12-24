@@ -107,6 +107,16 @@ The first cell begins at −300 m (`meta.firstCell` = −30, 221 cells of `meta.
 
 ---
 
+## `maps/<place>/` – the roads of the maps (pipeline/maps, [maps.md](maps.md))
+
+`map.pack`: the net of roads of a place. `ctrl` f32 [n, 3] control points of cubic B-splines (x, y, z, one every few metres), `line` i8 racing line, cm to the right of the middle; `cell` u8 for every 9.6 m of road the cell of the old road that lies there, `back` u8 1 = turned round; `land` u16 height of the land on a grid. meta: `roads` (where each one lies in the arrays, number of cells, closed or not), `joins` (which road runs into the ring where, and on which side), `land` (origin, step, size, unit).
+
+`verge.pack`: what grows on 26 m beside the old road, a grid of .6 x .4 m (turf, moss, bare, mud, wet, shoulder), and the water in the ditches.
+
+`maps/havn/town.pack`, the city ([city.md](city.md)): `ctrl`, `half`, `line` = the way of the stage with half widths (x 20) and racing line (cm); `road`, `road_first`, `street` (kind, flags, crossings at both ends, name), `cut` (where the crossings begin, length) = all streets; `node` = crossings; `border`, `border_first`, `border_walk`, `block` = outlines of the blocks, width of the pavement, quarter; `ground`, `ground_ib`, `ground_first`, `ground_kind` = triangles of crossings and tops of blocks; `house` f32 [n, 8] four corners, the front first, `house_n` u16 [n, 9] style, floors, height of a floor x 10, roof, lot, sides on a street, shops, kind of street, quarter; `wall` low walls and fences; `thing`, `stage_thing` f32 [n, 6] type, variant, x, y, heading, number; `land` heights, `kerb` i8 distance to the kerb and `zone` u8 quarter on a grid of one metre; `sea` = edge of the quay.
+
+`maps/havn/scatter.pack`: trees, shrubs and leaves of the city, the format of `stage/scatter.pack`; `near` in its meta = most instances of a shape near one place.
+
 ## `audio/`, `grade/`
 
 `audio/*` is private to `src/audio`: `audio.pack` belongs to the synthesiser, `crash.pack` holds the recordings of the crashes, `start.pack` that of the starter in the same form: `ogg` u8, one Opus file with a click in front, and in `meta` the place of the click (`mark`) and first sample and length of every version (`at`). `grade/film.pack`: `lut` f16 `[64, 64, 64, 4]`, the film curve of `post.py` over log₂ exposure of the three layers; `spark` f16 `[5, 256, 256, 2]`, the star around bright lamps; `window` u8 `[180, 320]`, where the windows are in the picture of the cockpit; `grain_<width>` i8 `[512, 512]`, grain for six widths of the picture; `meta` = range, matrices, exposure, lens, flare and the looks of the film ([film.md](film.md)).

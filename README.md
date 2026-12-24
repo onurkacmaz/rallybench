@@ -68,6 +68,7 @@ A laptop with two graphics units may give the browser the slow one. If the pictu
 | Camera | `C` | X |
 | Look back | `V` | B |
 | Look around, zoom | drag with any mouse button, wheel; from outside all the way round the car | right stick |
+| Map | `M` | |
 | Instruments, full screen | `H`, `F` | |
 | Pause, restart (free drive: repair the car) | `Esc`, `Enter` | Menu, View |
 

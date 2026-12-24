@@ -142,7 +142,16 @@ export function housesOf(T: TownTrack): Built {
         const side = (c0: number[], c1: number[], f: number) => { const vv = (c: number[], y: number, r: number) => B.vertex(c[0], c[1], z + y, ty * f, -tx * f, 0, FACE.trim, r, y, id); if (f > 0) B.triangle(vv(c0, 0, 0), vv(c1, 0, w), vv(c0, h, 0), cx, cy); else B.triangle(vv(c1, 0, w), vv(c0, 0, 0), vv(c0, h, 0), cx, cy); }; side(a0, a1, 1); side(b0, b1, -1); }
     }
   }
-  walls(T, C); return { mesh: B.done(), boxes: C.done(), houses: out, glows };
+  walls(T, C); wires(T, C); return { mesh: B.done(), boxes: C.done(), houses: out, glows };
+}
+
+/** The wires of the tram over the avenues: two along the street, one across from lamp to lamp. */
+function wires(T: TownTrack, C: Crate) {
+  const a = T.data, black = [18, 19, 20]; for (let e = 0; e < a.street.length / 5; e++) {
+    if (a.street[e * 5]) continue; const p0 = a.road_first[e], m = a.road_first[e + 1] - p0 - 1, len = a.cut[e * 3 + 2], at = (t: number) => { const f = clamp(t / len * m, 0, m - 1e-6), i = Math.floor(f), u = f - i, o = (p0 + i) * 2, x = a.road[o] + (a.road[o + 2] - a.road[o]) * u, y = a.road[o + 1] + (a.road[o + 3] - a.road[o + 1]) * u, hx = a.road[o + 2] - a.road[o], hy = a.road[o + 3] - a.road[o + 1], l = Math.hypot(hx, hy); return { x, y, tx: hx / l, ty: hy / l, z: T.land_(x, y) }; };
+    const n = Math.ceil(len / 9); for (let k = 0; k < n; k++) { const p = at(len * k / n), q = at(len * (k + 1) / n), l = Math.hypot(q.x - p.x, q.y - p.y); if (l < .1) continue; const tx = (q.x - p.x) / l, ty = (q.y - p.y) / l; for (const d of [-2.05, 2.05]) C.box((p.x + q.x) / 2 + ty * d, (p.y + q.y) / 2 - tx * d, (p.z + q.z) / 2 + 5.7, tx, ty, l / 2, .008, .016, black, STUFF.metal); }
+    const c0 = a.cut[e * 3], run = len - c0 - a.cut[e * 3 + 1], w = T.town.widths[0] + .6, s = Math.max(1, Math.round(run / 26)); for (let k = 0; k <= s; k++) { const p = at(c0 + run * k / s); C.box(p.x, p.y, p.z + 6.1, p.ty, -p.tx, w, .007, .014, black, STUFF.metal); for (const d of [-2.05, 2.05]) C.box(p.x + p.ty * d, p.y - p.tx * d, p.z + 5.7, p.tx, p.ty, .02, .02, .42, black, STUFF.metal); }
+  }
 }
 
 /** Rails of the bridges, walls along river and quay, garden fences, the wall around the town. */

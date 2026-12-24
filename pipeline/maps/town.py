@@ -270,11 +270,11 @@ for k, e in enumerate(edges):
     # what the end of a street needs: lights or signs, its name
     for end in (0, 1):
         node = e["b"] if end else e["a"]; t = ln - c1 if end else c0; back = 0 if end else np.pi; side = 1 if end else -1
-        if node in signals: p, h = on(e, t - 1.0 if end else t + 1.0, side * (w + .5)); thing("signal", *p, h + back, 1 if grand(e) and w > 6 else 0, (abs(e["b"][0] - e["a"][0]) > 0) * 1.0 + 2 * ((node[0] * 7 + node[1] * 3) % 5))
-        elif grand(e): p, h = on(e, t - 1.2 if end else t + 1.2, side * (w + .5)); thing("sign", *p, h + back, 3)
-        elif any(grand(edges[o]) for o, _ in arms[node]): p, h = on(e, t - 1.2 if end else t + 1.2, side * (w + .5)); thing("sign", *p, h + back, int(rng.choice([1, 2])))
+        if node in signals: p, h = on(e, t - 1.0 if end else t + 1.0, side * (w + .5)); thing("signal", *p, h + back + np.pi, 1 if grand(e) and w > 6 else 0, (abs(e["b"][0] - e["a"][0]) > 0) * 1.0 + 2 * ((node[0] * 7 + node[1] * 3) % 5))
+        elif grand(e): p, h = on(e, t - 1.2 if end else t + 1.2, side * (w + .5)); thing("sign", *p, h + back + np.pi, 3)
+        elif any(grand(edges[o]) for o, _ in arms[node]): p, h = on(e, t - 1.2 if end else t + 1.2, side * (w + .5)); thing("sign", *p, h + back + np.pi, int(rng.choice([1, 2])))
         if end == 0 or rng.random() < .4: p, h = on(e, t - .4 if end else t + .4, -side * (w + .5)); thing("name", *p, h, 0, k)
-        if grand(e) and rng.random() < .5: p, h = on(e, t - 16 if end else t + 16, -side * (w + .5)); thing("sign", *p, h + back + np.pi, 0 if Kd["limit"] == 50 else 7)
+        if grand(e) and rng.random() < .5: p, h = on(e, t - 16 if end else t + 16, -side * (w + .5)); thing("sign", *p, h + back, 0 if Kd["limit"] == 50 else 7)
 # squares, parks, the river, the harbour front
 for b in blocks:
     q, P_ = b["quarter"], b["poly"]; x0, y0, x1, y1 = P_.bounds; c = P_.centroid
@@ -323,8 +323,10 @@ for i, q in enumerate(trail):
         for a_ in range(m): pp, h = on(x_, t, -w + (a_ + .5) * 2 * w / m); stage_things.append(("barrier", int(a_ % 2), *pp, h + (np.pi if not end else 0) + np.pi, 0))
     if abs(turn) > .5:
         out_ = p + d * (max(KIND[edges[k]["kind"]]["w"] for k, _ in arms[node]) + 1.1); s_ = np.array([d[1], -d[0]]); [stage_things.append(("chevron", 0 if turn > 0 else 1, *(out_ + s_ * x_), np.arctan2(-d[0], -d[1]), 0)) for x_ in (-3.2, -1.1, 1.1, 3.2)]
+for s_, v_ in ((13.0, 0), (cells * CELL - 104, 1)):                            # the gates over start and finish
+    i_ = int(round(s_ / (cells * CELL) * N)) % N; a_, b_ = R[(i_ - 2) % N], R[(i_ + 2) % N]; stage_things.append(("arch", v_, *R[i_], np.arctan2(*(b_ - a_)) + np.pi, half[i_] + .9))
 seen_ = set(); stage_things = [t for t in stage_things if (key := (t[0], round(t[2]), round(t[3]))) not in seen_ and not seen_.add(key)]
-TYPES = ["lamp", "signal", "sign", "name", "bin", "hydrant", "box", "bench", "planter", "mail", "bikes", "shelter", "column", "string", "gantry", "tree", "car", "container", "fountain", "statue", "table", "stall", "flag", "clock", "wheel", "pond", "boat", "ship", "crane", "bollard", "barrier", "chevron"]
+TYPES = ["lamp", "signal", "sign", "name", "bin", "hydrant", "box", "bench", "planter", "mail", "bikes", "shelter", "column", "string", "gantry", "tree", "car", "container", "fountain", "statue", "table", "stall", "flag", "clock", "wheel", "pond", "boat", "ship", "crane", "bollard", "barrier", "chevron", "arch"]
 say(len(things), "things,", len(stage_things), "for the stage,", len(walls), "low walls", {k: sum(t[0] == k for t in things) for k in TYPES if any(t[0] == k for t in things)})
 
 # ---------------------------------------------------------------- distance to the kerb on a grid of one metre: > 0 on the pavement
