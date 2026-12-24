@@ -38,6 +38,8 @@ const spot2 = (i: number, j: number, seed: number) => (hash((i + 4096) + (j + 40
 /** Smooth noise 0 … 1 with one number per square of the size `cell`; town_noise() in town_common.wgsl is the same. */
 export function townNoise(x: number, y: number, cell: number, seed: number): number { const f = x / cell, g = y / cell, i = Math.floor(f), j = Math.floor(g), u = step3(f - i), v = step3(g - j); return (spot2(i, j, seed) * (1 - u) + spot2(i + 1, j, seed) * u) * (1 - v) + (spot2(i, j + 1, seed) * (1 - u) + spot2(i + 1, j + 1, seed) * u) * v; }
 
+/** On the large map. */
+const NAMES: [string, string][] = [['centre', 'Sentrum'], ['old', 'Gamlebyen'], ['square', 'Torget'], ['park', 'Parken'], ['river', 'Elva'], ['port', 'Havna'], ['works', 'Verkstedene'], ['villas', 'Villabyen']];
 /** numbers of a thing or a low wall in the file */
 const F = 6;
 
@@ -155,7 +157,10 @@ export class TownTrack extends NetTrack {
   override filmAt(s: number): number { const L = this.ring.length, r = this.roadOf(s); if (!r.closed) return 700; const f = s / L - Math.floor(s / L); return (this.all ? 1 - Math.abs(2 * f - 1) : clamp(s / L, 0, 1)) * 1604; }
   override view(): MapView {
     const v = super.view(), a = this.data, Z = this.town.zones, kind: Record<number, 'park' | 'water' | 'square'> = { [Z.park]: 'park', [Z.green]: 'park', [Z.river]: 'water', [Z.square]: 'square', [Z.market]: 'square' }, B = a.border, areas = Array.from(a.block, (z, i) => { const p = B.subarray(a.border_first[i] * 2, a.border_first[i + 1] * 2), x = new Float32Array(p.length / 2), y = new Float32Array(p.length / 2); for (let k = 0; k < x.length; k++) { x[k] = p[k * 2]; y[k] = p[k * 2 + 1]; } return { kind: kind[z] ?? 'block' as const, x, y }; });
-    v.roads.forEach((r, i) => { r.wide = 2 * (this.roads[i].closed ? 6 : this.hw[this.roads[i].at + 10]); }); return { ...v, areas };
+    v.roads.forEach((r, i) => { r.wide = 2 * (this.roads[i].closed ? 6 : this.hw[this.roads[i].at + 10]); });
+    // names of the quarters in the middle of what belongs to them
+    const sum = new Map<string, number[]>(); areas.forEach((q, i) => { const z = a.block[i]; for (const [key, name] of NAMES) if (Z[key] === z) { let x = 0, y = 0; for (let k = 0; k < q.x.length; k++) { x += q.x[k] / q.x.length; y += q.y[k] / q.y.length; } const k = name + (key === 'villas' && x > 0 ? '+' : ''), o = sum.get(k) ?? [0, 0, 0]; sum.set(k, [o[0] + x, o[1] + y, o[2] + 1]); } });
+    return { ...v, areas, marks: [...v.marks, ...[...sum].map(([name, [x, y, n]]) => ({ x: x / n, y: y / n, kind: 'place' as const, name: name.replace('+', '') }))] };
   }
 }
 export type { Road };
