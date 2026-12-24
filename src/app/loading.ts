@@ -1,7 +1,7 @@
 /** One number for everything that happens before the start: bytes that have arrived and work that is done, with the name of what is still missing. */
 
 /** Name of the part that a file belongs to, for the loading screen. */
-const PARTS: [RegExp, string][] = [[/^stage\/(road|tex|litter)/, 'Road'], [/^stage\/(land|props)/, 'Land'], [/^stage\/(scatter)|^veg\//, 'Forest'], [/^stage\/(light|ground)|^sky\//, 'Light'], [/^stage\//, 'Stage'], [/^car\//, 'Car'], [/^rain\//, 'Rain'], [/^audio\//, 'Sound'], [/^grade\//, 'Film']];
+const PARTS: [RegExp, string][] = [[/^stage\/(road|tex|litter)/, 'Road'], [/^stage\/(land|props)/, 'Land'], [/^stage\/(scatter)|^veg\//, 'Forest'], [/^stage\/(light|ground)|^sky\//, 'Light'], [/^maps\//, 'Map'], [/^stage\//, 'Stage'], [/^car\//, 'Car'], [/^rain\//, 'Rain'], [/^audio\//, 'Sound'], [/^grade\//, 'Film']];
 export const partOf = (file: string) => PARTS.find(p => p[0].test(file))?.[1] ?? '';
 
 interface Job { name: string; weight: number; /** 0 … 1 */ done: number; running: boolean }
