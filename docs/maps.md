@@ -19,6 +19,13 @@ The old road of a place, 1.6 km long, holds everything that is small: ruts, pudd
 * `pipeline/maps/verge.py` paints what grows on the first 26 m beside the road into a grid.
 * Where two cells do not follow each other their heights, their water and their light are blended over one cell.
 
+```
+BUILD_DIR=<folder> python pipeline/maps/design.py vidda show=1                                        half a minute, needs numpy and scipy
+node pipeline/car/in_unpack.mjs public/assets/places/vidda/land.pack <folder>                          the ground of the old road
+python pipeline/maps/verge.py <folder> public/assets/maps/vidda/verge.pack
+python pipeline/maps/town.py                                                                          the city, half a minute, needs shapely too
+```
+
 ## For the physics
 
 `src/world/net.ts` is what all nets of roads share, `src/world/map.ts` the maps of the country: a `Track` like the road of the film. All roads share one `s`: the ring begins at 0 and is closed, every other road has a stretch of its own far behind it. Near a junction both roads have a say in the ground, so it is the same from whichever road one looks. `choose()` tells after every step whether the car has turned into another road; in a run against the clock only the ring counts. Trunks and stones of a cell are made when somebody comes near.
