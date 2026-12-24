@@ -36,7 +36,7 @@ A ring has its own fingerprint, so the tables of times of the old short stages s
 
 Nothing of a map can be stored as a mesh. Up to two workers (`src/world/make/`) make it while somebody drives, in the formats of the old packs, so that all shaders stay the same: fine and coarse road, land beside it, squares of land in three sizes, plants, posts and signs.
 
-* `src/render/stream.ts` asks for what is missing around the camera, near things first, and throws away what lies behind. `map_ground.ts`, `map_props.ts` and `scatter.ts` keep the pieces in large buffers with room for them.
+* `src/render/stream.ts` asks for what is missing around the camera, the large squares at the horizon first, then near things, and throws away what lies behind. `map_ground.ts`, `map_props.ts` and `scatter.ts` keep the pieces in large buffers with room for them.
 * All light is baked for the old road. A small table on the graphics card (`strips`) tells the shaders which stretch of it lies in every cell and how far it is turned (`strip_at()` in `ambient.wgsl`).
 * The low sun cannot be baked. `map_sun.ts` draws what stands around the camera as the sun sees it, once near and fine, once wide; a picture holds until the camera has gone some metres, and never more than one is made per frame.
 * After a jump of the car the picture stays dark until the ground around it is there (`wait()` in `app.ts`).

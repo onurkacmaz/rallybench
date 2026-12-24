@@ -22,7 +22,7 @@ fn town_pool(p: vec2f, k: f32) -> f32 { if (k > .02) { return 0; } var g = 0.0; 
 fn stroke(x: f32, w: f32, px: f32) -> f32 { return sat((w - abs(x)) / px + .5) * min(1, 2 * w / px + .0); }
 /** What a pane or a sheet of metal shows in the direction r: sky over the roofs on the other side, below it their walls, at night with a light here and there. */
 fn town_reflect(p: vec3f, r: vec3f, h: f32) -> vec3f {
-  let m = textureSampleLevel(openMap, linearClamp, town_uv(p.xy + r.xy * 5), 0.0); let edge = sqrt(max(1 - m.r, 0)) * sat(1.1 - h / max(m.b * 40, 6)) * .9; let up = smoothstep(edge - .10, edge + .14, r.z);
+  let m = textureSampleLevel(openMap, linearClamp, town_uv(p.xy + r.xy * 5), 0.0); let edge = sqrt(max(1 - m.r, 0)) * sat(1.1 - h / max(m.b * 40, 6)) * .9; let up = max(smoothstep(edge - .10, edge + .14, r.z), 1 - smoothstep(.02, .10, 1 - m.r));      // nothing stands across open water: only sky
   let w = evening(); let wall = mix(A.up.rgb * closed_gain(), A.lateUp.rgb * 1.6, w) * F.sky * (.16 * m.r + .03) + town_glow(p.xy) * .10; let q = floor(vec2f(atan2(r.y, r.x) * 14, r.z * 22)); let lit = step(.72, lot3(u32(i32(q.x) + 512), u32(i32(q.y) + 512), 5u)); let night = vec3f(.060, .043, .024) * (F.finish.y * lit);
   if (r.z < -.02) { return wall * .6 + town_glow(p.xy) * .12; } return mix(wall + night, sky_color(normalize(vec3f(r.xy, max(r.z, .02)))), up);
 }
