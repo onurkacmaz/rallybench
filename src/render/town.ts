@@ -80,7 +80,7 @@ export class Town {
     const d = this.R.gpu.device, stem = STEM[name], main = v.target === 'main'; return { label: `city ${name} ${v.name}`, layout: d.createPipelineLayout({ bindGroupLayouts: [this.R.frameLayout, this.R.aroundLayout, this.layout] }), vertex: { module: this.shared(name, code), entryPoint: stem + '_vs', buffers }, primitive: { topology: 'triangle-list', cullMode: sides, frontFace: v.frontFace }, depthStencil: depthState(), ...(v.format ? { fragment: { module: this.shared(name, code), entryPoint: stem + (main || name === 'sea' ? '_fs' : '_far'), targets: [{ format: v.format }] } } : {}) };
   }
   /** Faces and boxes come out of one text, ground and sea too. */
-  private shared(name: string, code: string) { const key = name === 'box' ? 'face' : name === 'sea' ? 'ground' : name; let m = this.modules.get(key); if (!m) this.modules.set(key, m = shader(this.R.gpu.device, BASE + '\n' + code, 'city ' + key)); return m; }
+  shared(name: string, code: string) { const key = name === 'box' ? 'face' : name === 'sea' ? 'ground' : name; let m = this.modules.get(key); if (!m) this.modules.set(key, m = shader(this.R.gpu.device, BASE + '\n' + code, 'city ' + key)); return m; }
   /** The pipeline for a view; ahead of time with ready(). */
   pipe(name: keyof typeof STEM, v: WorldView): GPURenderPipeline { const key = `${name} ${v.format} ${v.frontFace} ${v.target}`; let p = this.pipes.get(key); if (!p) this.pipes.set(key, p = this.R.gpu.device.createRenderPipeline(this.of(name, v))); return p; }
   private of(name: keyof typeof STEM, v: WorldView) { const main = v.target === 'main'; return this.descriptor(name === 'ground' || name === 'sea' ? groundCode : name === 'thing' ? thingCode : houseCode, name, name === 'sea' ? [] : name === 'box' ? [BOXES] : name === 'thing' ? [SHAPES] : [FACES], v, name === 'sea' || (name === 'ground' && main) ? 'none' : 'back'); }
@@ -126,7 +126,7 @@ export class TownThings extends Props {
     super(R); this.skids = new Skids(R, town);
   }
 
-  override async load(loader: Loader) { const d = this.R.gpu.device, s = this.town.shapes; this.sb = bufferOf(d, s.vb, GPUBufferUsage.VERTEX, 'shapes of the city'); this.si = bufferOf(d, s.ib, GPUBufferUsage.INDEX, 'shapes of the city'); await this.town.open(loader); await this.town.ready('thing'); this.ready = true; }
+  override async load(loader: Loader) { const d = this.R.gpu.device, s = this.town.shapes; this.sb = bufferOf(d, s.vb, GPUBufferUsage.VERTEX, 'shapes of the city'); this.si = bufferOf(d, s.ib, GPUBufferUsage.INDEX, 'shapes of the city'); await this.town.open(loader); await Promise.all([this.town.ready('thing'), this.skids.load()]); this.ready = true; }
   override piece(solid: number): Piece | undefined { const q = this.town.slots.get(solid), s = q && this.town.track.solids[solid]; if (!q || s?.kind !== 'breaks') return undefined; const t = q.thing, h = q.shape.height, half = t.type === 'barrier' ? 1 : t.type === 'bench' ? .9 : t.type === 'chevron' ? .75 : Math.max(.05, Math.min(q.shape.r, 1.3) * (/lamp|signal|sign|name|flag/.test(t.type) ? .12 : .8)); return { solid, type: t.type === 'lamp' || t.type === 'signal' || t.type === 'name' || t.type === 'flag' ? 'pole' : t.type, x: t.x, y: t.y, z: this.town.things[q.slot * 16 + 11], height: h, half, top: [0, 0, h], side: [Math.cos(t.yaw), -Math.sin(t.yaw), 0] }; }
   override setPiece(solid: number, m: ArrayLike<number> | null) {
     const q = this.town.slots.get(solid); if (!q) return; const f = this.town.things, o = q.slot * 16, t = q.thing; if (!m) this.town.stand(f, q.slot, t, f[o + 15], f[o + 15]); else { const c = Math.cos(t.yaw), s = Math.sin(t.yaw); for (let r = 0; r < 3; r++) { f[o + r * 4] = m[r] * c - m[4 + r] * s; f[o + r * 4 + 1] = m[r] * s + m[4 + r] * c; f[o + r * 4 + 2] = m[8 + r]; f[o + r * 4 + 3] = m[12 + r]; } } this.R.gpu.queue.writeBuffer(this.town.instances, o * 4, f as BufferSource, o, 16);
@@ -157,7 +157,10 @@ class Skids {
     }
   }
   draw(pass: GPURenderPassEncoder, v: WorldView) {
-    const n = this.full ? Skids.MOST : this.n; if (!n) return; if (!this.pipe) { const d = this.R.gpu.device, module = shader(d, BASE + '\n' + thingCode, 'tyre marks'); this.pipe = d.createRenderPipeline({ label: 'tyre marks', layout: d.createPipelineLayout({ bindGroupLayouts: [this.R.frameLayout, this.R.aroundLayout, this.town.layout] }), vertex: { module, entryPoint: 'skid_vs', buffers: [{ arrayStride: 20, attributes: [A('float32x3', 0, 0), A('float32x2', 12, 1)] }] }, fragment: { module, entryPoint: 'skid_fs', targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }, primitive: { cullMode: 'none' }, depthStencil: depthState(false) }); }
+    const n = this.full ? Skids.MOST : this.n; if (!n || !this.pipe) return;
     pass.setBindGroup(1, v.around); pass.setBindGroup(2, this.town.group); pass.setPipeline(this.pipe); pass.setVertexBuffer(0, this.vb); pass.draw(n * 6);
+  }
+  async load() {
+    const d = this.R.gpu.device, module = this.town.shared('thing', thingCode); this.pipe = await d.createRenderPipelineAsync({ label: 'tyre marks', layout: d.createPipelineLayout({ bindGroupLayouts: [this.R.frameLayout, this.R.aroundLayout, this.town.layout] }), vertex: { module, entryPoint: 'skid_vs', buffers: [{ arrayStride: 20, attributes: [A('float32x3', 0, 0), A('float32x2', 12, 1)] }] }, fragment: { module, entryPoint: 'skid_fs', targets: [{ format: HDR, blend: { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }, primitive: { cullMode: 'none' }, depthStencil: depthState(false) });
   }
 }
