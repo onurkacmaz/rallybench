@@ -55,7 +55,7 @@ export class Driver {
       this.still = av < .6 ? this.still + DT : 0; const pressed = brake > .1 && !this.down; this.down = brake > .1;
       if (!this.reverse && this.still > .12 && brake > .1 && gas < .1 && (pressed || this.still > .45) && inp.handbrake < .5) this.reverse = true; else if (this.reverse && gas > .1 && v > -1.2) this.reverse = false; if (this.reverse) { const g = gas; gas = brake; brake = g; }
     } else this.reverse = false;
-    if (m.analogPedals) { this.gas = gas; this.pedal = brake; } else { this.gas = toward(this.gas, gas, DT / (gas > this.gas ? H.gas : H.gasOff)); this.pedal = toward(this.pedal, brake, DT / (brake > this.pedal ? H.brake : H.brakeOff)); }
+    if (m.analogPedals) { this.gas = gas; this.pedal = brake; } else { this.gas = toward(this.gas, gas, DT / (gas < this.gas ? H.gasOff : inp.handbrake > .1 || Math.abs(tail) > 2 * H.slid ? H.stab : H.gas)); this.pedal = toward(this.pedal, brake, DT / (brake > this.pedal ? H.brake : H.brakeOff)); }
     o.throttle = this.gas; o.brake = this.pedal * Math.min(1, this.firm * (m.analogPedals ? H.floor : H.stop)); o.handbrake = inp.handbrake;
 
     // ---- clutch: held before the start, let in quickly at the start

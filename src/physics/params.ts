@@ -103,7 +103,7 @@ export const HANDS = {
   /** seconds of a key from the middle to there, and back to the middle; against a slide and over to the other side the hands are as fast as they can, rad/s at the front wheels (1400 degrees a second at the rim) */ turn: .28, home: .10, flick: 2.8,
   /** The key against a slide turns the front wheels by this share of the way to where the car goes. With all of it the tail comes back like a whip and swings over to the other side; with a little less the front tyres hold against it, and a slide can be kept. It counts as a slide from this slip angle of the rear tyres on, fully from twice as much, rad */ counter: .85, slid: .08,
   /** how directly a stick or a wheel is followed, s */ lag: .03,
-  /** seconds of the feet, down and up */ gas: .16, gasOff: .08, brake: .14, brakeOff: .08,
+  /** seconds of the feet, down and up; `stab`: down on the gas at the handbrake and in a slide */ gas: .16, stab: .05, gasOff: .08, brake: .14, brakeOff: .08,
   /** How hard the foot steps on the brake: share of what the front tyres hold straight on, on the road of this weather. A key knows no half way, so it stays a little below the limit; a locked tyre still holds 84 % of its best, so a wheel that locks in a bend turns again as soon as less is asked of it.
    *  With a pedal or a trigger the floor is beyond what the tyres hold. */ stop: .85, floor: 1.3,
 };

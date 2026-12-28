@@ -52,14 +52,14 @@ A stick gives the angle itself; the way of the car only sets how far its end goe
 
 **So the car has to be good-natured by itself.** The steering gives way under load as in every car (`steerGive`, 3° at 1 g): without it 1° of the wheel made half a g at 100 km/h, and nobody could drive that with keys. 40 % of the torque go to the front axle (VARG R4), front and rear tyres hold equally well, and the brakes leave the rear tyres a good part of their grip, so the tail follows when somebody brakes in a bend.
 
-**Into a slide:** the handbrake and a key (the rear wheels stop at once; without gas the clutch opens and the engine keeps its revs, with the foot down the front wheels go on pulling, `PULL` in `powertrain.ts`), a flick to the other side first, or a lot of gas in a slow bend. **Out of it:** the other key, let go early; foot off the gas. More in [drift.md](drift.md).
+**Into a slide:** the handbrake and a key (the rear wheels stop at once; the clutch opens, but the engine keeps the power it had: its last revs, the turbo awake, with the foot down the throttle open and the spark cutting at 7200 rpm. Let go, the clutch is dropped in .05 s and waits up to .4 s for a foot that comes late. Cars with driven front wheels go on pulling with them while the foot is down, `PULL` in `powertrain.ts`), a flick to the other side first, or a lot of gas in a slow bend. **Out of it:** the other key, let go early; foot off the gas. More in [drift.md](drift.md).
 
 | key held 1 – 1.5 s, wet road | 60 | 80 | 100 km/h |
 |---|---|---|---|
 | key and full throttle | 13° | 8° | 9° |
 | foot off, key | 4° | 7° | 10° |
 | flick to the other side first | 9° | 16° | 30° |
-| handbrake .4 s, then key and gas | 43° | 60° | 70° |
+| handbrake .4 s, then key and gas | 46° | 62° | 71° |
 
 From 100 km/h the car stands after 46 m on a dry road, after 50 m on a wet one and after 85 m in the snow.
 
