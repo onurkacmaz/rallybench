@@ -46,20 +46,20 @@ sound(game.car, game.events); ui.update(game.hud, game.playRate);
 * **How far the wheel is turned:** what the tightest bend takes that the road can hold at this speed, and on top the slip with which the front tyres hold best (`grip`). Further would only push the car straight on. .28 s from the middle to there, back in .1 s, over to the other side as fast as hands can.
 * **The key against a slide** turns the front wheels by 85 % of the way to where the car goes (`counter`), and they come back with the car, as a wheel does it that runs through open hands. With 100 % the tail comes back like a whip; with 85 % the front tyres hold against it a little, and a slide can be kept. Only as long as the player holds that key.
 * **How hard the foot brakes:** 85 % of what the front tyres hold straight on, on the road of this weather (`stop`). Who also turns the wheel as far as it goes asks for more than the tyres have: the front wheels lock and the car goes straight on, until less is asked of it. A real pedal or a trigger goes beyond that.
-* **The gearbox**, unless it is set to manual.
+* **The gearbox**, unless it is set to manual. In a slide (`SLIDE` in `driver.ts`) it listens to the driven wheels, not to the speed of the car along itself: it changes down as soon as they get too slow for the gear, over several gears at once, and up only as far as the way of the car asks for. While the handbrake is pulled it already takes the gear in which the car goes on afterwards, and never a higher one: the engine runs free then, and its revs say nothing. It used to change up on them, and full throttle did nothing for two seconds after a long slide.
 
 A stick gives the angle itself; the way of the car only sets how far its end goes.
 
 **So the car has to be good-natured by itself.** The steering gives way under load as in every car (`steerGive`, 3° at 1 g): without it 1° of the wheel made half a g at 100 km/h, and nobody could drive that with keys. 40 % of the torque go to the front axle (VARG R4), front and rear tyres hold equally well, and the brakes leave the rear tyres a good part of their grip, so the tail follows when somebody brakes in a bend.
 
-**Into a slide:** the handbrake and a key (it opens the clutch, the rear wheels stop at once, the engine keeps its revs), a flick to the other side first, or a lot of gas in a slow bend. **Out of it:** the other key, let go early; foot off the gas. More in [drift.md](drift.md).
+**Into a slide:** the handbrake and a key (the rear wheels stop at once; without gas the clutch opens and the engine keeps its revs, with the foot down the front wheels go on pulling, `PULL` in `powertrain.ts`), a flick to the other side first, or a lot of gas in a slow bend. **Out of it:** the other key, let go early; foot off the gas. More in [drift.md](drift.md).
 
 | key held 1 – 1.5 s, wet road | 60 | 80 | 100 km/h |
 |---|---|---|---|
 | key and full throttle | 13° | 8° | 9° |
 | foot off, key | 4° | 7° | 10° |
 | flick to the other side first | 9° | 16° | 30° |
-| handbrake .4 s, then key and gas | 44° | 60° | 70° |
+| handbrake .4 s, then key and gas | 43° | 60° | 70° |
 
 From 100 km/h the car stands after 46 m on a dry road, after 50 m on a wet one and after 85 m in the snow.
 

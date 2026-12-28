@@ -10,8 +10,10 @@ const UP = { cut: .078, neutral: .014, gear: .034 }, DOWN = { gear: .085, end: .
 /** Foot off the throttle: the engine holds the car back by this share more than its friction (race engine, high compression), and the centre differential hands that to the rear axle: share that the front axle gets, and how much of the lock is left.
  * The nose goes down, the rear tyres brake with less load on them, and the car turns in. Not while the brakes work: they have their own balance. */
 export const COAST = { drag: .7, front: .12, lock: .25 };
-/** Handbrake: the driver opens the clutch and keeps the engine at the speed that fits the front wheels, at least at `rpm`, at `gas` with the foot down, so there is power when the clutch bites again. Seconds to open and to bite. */
-export const PULL = { rpm: 3800, gas: 6600, open: .02, bite: .15 };
+/** Handbrake: the driver opens the clutch and keeps the engine at the speed that fits the front wheels, at least at `rpm`, at `gas` with the foot down, so there is power when the clutch bites again. Seconds to open and to bite.
+ * A car that pulls with its front wheels too goes on pulling with them, as rally cars do: with the foot further down than `foot`, a front axle that gets at least `share` of the torque and front wheels faster than `roll` m/s the clutch stays closed, and the centre differential, which is open now, hands everything to the front.
+ * Standing still, or with the drive at the rear alone, the clutch opens. */
+export const PULL = { rpm: 3800, gas: 6600, open: .02, bite: .15, foot: .3, share: .2, roll: 3 };
 
 /** The key: seconds that the starter turns the engine, how fast (rad/s, and how much every compression holds it up), the revs with which it catches. Then the driver lets it breathe for `wait` seconds with a little gas, steps on it once for `rev` seconds and lets it fall back until `calm` rpm;
  *  the clutch stays open so long, unless he wants to drive. Without a spark the engine comes to a stop by itself: torque that holds it back, N m. */
@@ -71,7 +73,7 @@ export class Powertrain {
     const G = this.ratioOf(this.gear), rpm = this.w * RPM;
     // ---- throttle: foot, blip on the way down, spark cut on the way up, limiter
     let gas = foot; if (busy && !up && this.target > 0) { const want = this.ratioOf(this.target) * (wheel[0] + wheel[1] + wheel[2] + wheel[3]) * .25; gas = st < DOWN.gear + .02 ? clamp((want * 1.02 - this.w) * .05, 0, 1) : foot; }
-    this.shock -= dt; const pulled = (release > .1 || this.shock > 0) && this.gear !== 0; this.grab = pulled ? Math.max(0, this.grab - dt / PULL.open) : Math.min(1, this.grab + dt / PULL.bite); if (this.grab < 1 && this.gear !== 0) { const want = Math.max(Math.abs(G) * Math.abs(wheel[0] + wheel[1]) * .5, (foot > .3 ? PULL.gas : PULL.rpm) / RPM); if (pulled || this.w < want) gas = clamp((want - this.w) * .03, 0, 1); }
+    this.shock -= dt; const front = foot > PULL.foot && p.frontShare >= PULL.share && (wheel[0] + wheel[1]) * .5 * p.tyreR > PULL.roll, pulled = ((release > .1 && !front) || this.shock > 0) && this.gear !== 0; this.grab = pulled ? Math.max(0, this.grab - dt / PULL.open) : Math.min(1, this.grab + dt / PULL.bite); if (this.grab < 1 && this.gear !== 0) { const want = Math.max(Math.abs(G) * Math.abs(wheel[0] + wheel[1]) * .5, (foot > PULL.foot ? PULL.gas : PULL.rpm) / RPM); if (pulled || this.w < want) gas = clamp((want - this.w) * .03, 0, 1); }
     if (this.state !== 1) { gas = 0; engaged = 0; } else if (this.stab) {
       const t = this.turned += dt, S = START; if (t < S.wait) gas = Math.max(gas, S.gas); else if (foot > .15) this.stab = 0; else if (t < S.wait + S.rev) gas = 1; else if (this.stab === 1) { this.stab = 2; this.popLeft = 2 + Math.floor(this.rnd() * 3); this.popWait = .07; } else if (rpm < S.calm) this.stab = 0;
       if (this.stab) engaged = 0;

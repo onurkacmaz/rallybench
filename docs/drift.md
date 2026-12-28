@@ -17,6 +17,8 @@ Menu entry *Drift*, or `/?drift=1` (with `&s=300` from that place): a free drive
 
 So a drift is held with the key **against** the slide and the foot on the gas: let the key go for a moment to get more angle, press it on to get less. Let go early when the car comes back, it needs a moment to calm down. From standing with gas and a key: circles on the spot.
 
+**Gas and handbrake together:** in the normal drive the front wheels pull on while the rear ones stand, so the car keeps 5 to 10 km/h more and slides 1 to 7° less. In the drift mode only the rear wheels pull, and those are locked: the engine keeps its revs, and all of its power comes as soon as the handbrake is let go.
+
 ## The car of the drift mode
 
 `driftCar(p)` (`src/physics/drift.ts`) makes it out of any car in any weather, the way such cars are built: 95 % of the torque at the rear, an open centre and a locked rear differential, 55 % more torque, 54° of lock, rear tyres with 8 % less grip, and tyres that let go softly. Nothing else is different from the normal drive, and nothing works only while the car slides.

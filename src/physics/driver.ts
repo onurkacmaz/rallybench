@@ -25,6 +25,9 @@ export const wayOn = (c: Car): number => { const k = cos(c.yaw - c.road.heading)
 /** How far a pedal goes down with which the front tyres of this car use a share of 1 of their grip, on the flat and straight on, on the road of this weather. */
 export const firm = (p: CarParams): number => { const m = p.bodyMass + 4 * p.cornerMass, mu = p.tarmac.mu, front = m * G * ((p.cgY - p.yRear) + mu * p.cgZ) / p.wheelbase; return mu * front * p.tyreR / (2 * p.brakeFront); };
 
+/** The automatic gearbox in a slide. Below `slow` m/s it is no slide; revs of the driven wheels at which the next gear comes, below which a lower one, and what they may be in it; m/s of the wheels below which it is the first gear; seconds after the handbrake until the rear wheels turn again and tell something. */
+const SLIDE = { slow: 6, up: 6400, down: 4300, next: 6600, first: 5, settle: .2 };
+
 export class Driver {
   readonly out: Controls = newControls(); readonly car: Car;
   /** angle that the steering wheel asks of the front wheels, rad, + = right */ wheel = 0;
@@ -64,11 +67,20 @@ export class Driver {
   }
 
   private automatic(o: Controls, brake: number, av: number, hold: boolean) {
-    const c = this.car, D = c.drive, p = c.p; if (D.shifting || this.wait > 0) return; const g = D.gear;
+    const c = this.car, D = c.drive, p = c.p; if (D.shifting) return; const g = D.gear, across = Math.abs(c.sideSpeed), V = Math.sqrt(across * across + av * av);
+    // The handbrake opens the clutch or stops the rear wheels, so the revs say nothing about the road now. The hand uses the time: the gear in which the car goes on afterwards, so that no change of gear takes the drive away when the foot goes down
+    if (o.handbrake > .1 && g > 1 && V > SLIDE.slow && !this.reverse && !hold) { let to = 2; while (to < g && V / p.top[to - 1] * 8200 > SLIDE.next) to++; if (to < g) D.shift(-1, to); this.wait = SLIDE.settle; return; }
+    if (this.wait > 0) return;
     if (this.reverse) { if (g !== -1 && av < 1.5) { D.shift(-1, -1); this.wait = .3; } return; } if (g < 1) { if (av < 2.5 || c.speed > 0) { D.shift(1, 1); this.wait = .3; } return; } if (hold) return;
-    const rpm = D.rpm, at = (q: number) => av / p.top[q - 1] * 8200, across = Math.abs(c.sideSpeed), side = across / Math.max(av, 4), V = Math.sqrt(across * across + av * av);
-    // sideways with the foot down the driven wheels turn faster than the car goes along itself: the gear in which the engine can turn them that fast
-    if (V > 6 && across > .34 * V && o.throttle > .5) { const U = V * V / Math.max(av, .55 * V) * 1.08; let to = 2; while (to < 6 && p.top[to - 1] * .96 < U) to++; if (to > g && rpm > 6400) { D.shift(1); this.wait = .22; } else if (to < g && rpm < 4800) { D.shift(-1); this.wait = .3; } return; }
+    const rpm = D.rpm, at = (q: number) => av / p.top[q - 1] * 8200, side = across / Math.max(av, 4);
+    // Sideways with the foot down only the driven wheels tell what the engine can do: they turn faster than the car goes along itself, or far slower. When their revs fall, at once into the gear that pulls
+    if (V > SLIDE.slow && across > .34 * V && o.throttle > .5) {
+      const w = c.spinV, U = Math.max(0, p.frontShare * (w[0] + w[1]) + (1 - p.frontShare) * (w[2] + w[3])) * .5 * p.tyreR, turns = (q: number) => U / p.top[q - 1] * 8200;
+      let most = 2; while (most < 6 && p.top[most - 1] * .96 < V * V / Math.max(av, .55 * V) * 1.08) most++;                // wheels that only spin on snow need no higher gear than the way of the car asks for
+      if (g < most && turns(g) > SLIDE.up && rpm > SLIDE.up) { D.shift(1); this.wait = .22; }
+      else if (g > 1 && turns(g) < SLIDE.down) { let to = U < SLIDE.first ? 1 : 2; while (to < g && turns(to) > SLIDE.next) to++; if (to < g) { D.shift(-1, to); this.wait = .3; } }
+      return;
+    }
     if (g < 6 && rpm > 7650 && at(g + 1) > 4300 && c.air < .02 && brake < .1) { D.shift(1); this.wait = .28; }
     else if (g > 1 && at(g - 1) < (brake > .15 ? 6900 : o.throttle > .5 ? 5300 - 700 * Math.min(1, side * 3) : 4700) && at(g) < 6200) { D.shift(-1); this.wait = brake > .15 ? .20 : .35; }
   }

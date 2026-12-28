@@ -181,7 +181,8 @@ export class Cameras {
     const slope = (road(c.s + 7 * way) - under) / (7 + flat) * (look.back ? -1 : 1), usual = -e + slope, seen = Math.atan2(c.z + over0 - pz, flat), E = -e + .066 * Math.cos(e) * turned + .8 * slope + .5 * clamp(seen - usual, -.5, .5);
     const ax = c.x + Math.sin(c.yaw) * .9 * turned, ay = c.y + Math.cos(c.yaw) * .9 * turned, A = Math.atan2(ax - px, ay - py); T.sample(c.s + way * (9 + .62 * sp), P); const with_ = moves ? sst(.3, .8, way * Math.cos(turn(P.heading, Math.atan2(c.vx, c.vy)))) : 0, bend = turn(A, Math.atan2(P.x - px, P.y - py)), into = this.into.step(clamp(bend * .36, -.17, .17) * (1 - off) * with_, .95, 1, dt) * turned;
     const q = (f: number, n: number) => vnoise(this.time * f, n * 3.1, n) * k * (.0012 + .0028 * Math.min(Math.abs(c.az), 14) / 14) * sst(3, 25, sp), yaw = A + into; lookAt(px, py, pz, px + Math.sin(yaw) * Math.cos(E), py + Math.cos(yaw) * Math.cos(E), pz + Math.sin(E), clamp(-c.yawRate * .020, -.032, .032) * k * turned, V.matrix);
-    const [hx, hy, hz] = this.thrown, wx = hx * Math.cos(c.yaw) + hy * Math.sin(c.yaw), wy = hy * Math.cos(c.yaw) - hx * Math.sin(c.yaw), on = (wx * Math.sin(yaw) + wy * Math.cos(yaw)) * k, side = (wx * Math.cos(yaw) - wy * Math.sin(yaw)) * k;      // what goes on after a hit, seen by this camera
+    const [hx, hy, hz] = this.thrown, wx = hx * Math.cos(c.yaw) + hy * Math.sin(c.yaw), wy = hy * Math.cos(c.yaw) - hx * Math.sin(c.yaw), on0 = (wx * Math.sin(yaw) + wy * Math.cos(yaw)) * k, side0 = (wx * Math.cos(yaw) - wy * Math.sin(yaw)) * k;      // what goes on after a hit, seen by this camera
+    const room = this.room(px, py, .6 * on0 * Math.sin(yaw) + .3 * side0 * Math.cos(yaw), .6 * on0 * Math.cos(yaw) - .3 * side0 * Math.sin(yaw), c.z + .9), on = on0 * room, side = side0 * room;
     nudge(V.matrix, .3 * side, .12 * hz * k, -.6 * on, q(7, 41) - .032 * on + .012 * hz * k, q(6, 42) + .014 * side, .03 * side); V.fov = (st.fov - 7 - 2 * far + 6.5 * sst(10, 40, sp)) * this.zoom;
   }
   private farther = new Follow(); private into = new Follow(); private rise = new Follow(); private pushX = 0; private pushY = 0; private wasBack = false;
@@ -204,6 +205,13 @@ export class Cameras {
     // never into the car, not even for a moment: an oval 1.2 m outside of its body
     const sn = Math.sin(c.yaw), cs = Math.cos(c.yaw), ex = w.x - c.x, ey = w.y - c.y, side = (ex * cs - ey * sn) / 2.9, ahead = (ex * sn + ey * cs) / 4.1, near = Math.hypot(side, ahead); if (near < 1) { const g = near > .05 ? 1 / near : 0; w.x = g ? c.x + ex * g : c.x - sn * 4.1; w.y = g ? c.y + ey * g : c.y - cs * 4.1; }
     for (const q of T.solidsNear(w.x, w.y, .25, this.near)) { if (q.kind !== 'fixed' || q.top < z) continue; const dx = w.x - q.x, dy = w.y - q.y, l = Math.hypot(dx, dy) || 1, u = (q.r + .25) / l; w.x = q.x + dx * u; w.y = q.y + dy * u; } this.before(c, z); T.project(w.x, w.y, c.s, this.sd);
+  }
+
+  /** A hit throws the camera from x, y by dx, dy: how much of that is free, 0 … 1, until it is 20 cm in front of a trunk. */
+  private room(x: number, y: number, dx: number, dy: number, z: number): number {
+    const a = dx * dx + dy * dy; let k = 1; if (a < 1e-6) return 1;
+    for (const q of this.track.solidsNear(x + dx / 2, y + dy / 2, Math.sqrt(a) / 2 + .2, this.near)) { if (q.kind !== 'fixed' || q.top < z) continue; const ex = x - q.x, ey = y - q.y, b = ex * dx + ey * dy, e = b * b - a * (ex * ex + ey * ey - (q.r + .2) ** 2); if (b < 0 && e > 0) k = Math.min(k, Math.max(0, (-b - Math.sqrt(e)) / a)); }
+    return k;
   }
 
   /** Never behind a wall (the city): the place in w comes nearer to the car until nothing stands between them. */
